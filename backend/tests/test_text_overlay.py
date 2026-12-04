@@ -61,6 +61,12 @@ def main():
     fallback, _, _, _ = to.render_text_overlay(src, "Made With FrogPaper", color="not-a-colour")
     check("bad colour falls back to default", fallback == data)
 
+    # Bundled fonts change the glyphs; unknown ids fall back to default.
+    anton, _, _, _ = to.render_text_overlay(src, "Made With FrogPaper", font="anton")
+    check("bundled font changes output", anton != data)
+    unknown_font, _, _, _ = to.render_text_overlay(src, "Made With FrogPaper", font="comic-sans")
+    check("unknown font falls back to default", unknown_font == data)
+
     # Font size is honoured and clamped, not trusted blindly. Needs a big
     # enough canvas that the two sizes don't both shrink to the minimum.
     big = make_image(size=(400, 600))

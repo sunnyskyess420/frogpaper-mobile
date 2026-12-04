@@ -139,6 +139,9 @@ async function main() {
   check('default position is bottom-right', svc.OVERLAY_DEFAULT_POSITION === 'bottom-right');
   check('top-center is offered', svc.OVERLAY_POSITIONS.some((p) => p.id === 'top-center'));
   check('default colour is white', svc.OVERLAY_DEFAULT_COLOR === '#ffffff');
+  check('five font choices', svc.OVERLAY_FONTS.length === 5);
+  check('default font is default', svc.OVERLAY_DEFAULT_FONT === 'default');
+  check('font ids are slug-safe', svc.OVERLAY_FONTS.every((f) => /^[a-z]+$/.test(f.id)));
   check('font slider maps 0 -> min', svc.fontSizeFromSlider(0) === svc.OVERLAY_FONT_MIN);
   check('font slider maps 1 -> max', svc.fontSizeFromSlider(1) === svc.OVERLAY_FONT_MAX);
   check('font slider midpoint is midrange', svc.fontSizeFromSlider(0.5) === Math.round((svc.OVERLAY_FONT_MIN + svc.OVERLAY_FONT_MAX) / 2));
@@ -164,12 +167,13 @@ async function main() {
     text: '  Made   With\nFrogPaper  ',
     position: 'bottom-left',
     color: '#ffd54a',
+    font: 'anton',
     fontSize: 72,
     existingNames: ['gen_1.jpg', 'gen_1_styled_text.jpg'],
     meta: { prompt: 'a frog', provider: 'pollinations' },
   });
   check('apply succeeds', ok.ok === true, JSON.stringify(ok));
-  check('api got cleaned text + position + colour + size', apiCalls[0] && apiCalls[0].text === 'Made With FrogPaper' && apiCalls[0].position === 'bottom-left' && apiCalls[0].color === '#ffd54a' && apiCalls[0].fontSize === 72 && apiCalls[0].filename === 'gen_1.jpg');
+  check('api got cleaned text + position + colour + font + size', apiCalls[0] && apiCalls[0].text === 'Made With FrogPaper' && apiCalls[0].position === 'bottom-left' && apiCalls[0].color === '#ffd54a' && apiCalls[0].font === 'anton' && apiCalls[0].fontSize === 72 && apiCalls[0].filename === 'gen_1.jpg');
   check('saved with deduped styled name', savedImages[0] && savedImages[0].filename === 'gen_1_styled_text-2.jpg', savedImages[0] && savedImages[0].filename);
   check('saved base64 bytes', savedImages[0] && savedImages[0].bytes === 'aGk=');
   check('meta carried over + overlay noted', savedImages[0] && savedImages[0].meta.prompt === 'a frog' && savedImages[0].meta.overlayText === 'Made With FrogPaper' && savedImages[0].meta.source === 'phone');
@@ -213,6 +217,8 @@ async function main() {
   check('sheet passes colour to onApply', sheetSrc.includes('onApply(text, position, color'));
   check('api sends colour in JSON body', apiSrc.includes('color'));
   check('api sends font_size', apiSrc.includes('font_size'));
+  check('api sends font family', apiSrc.includes('{ font }') && apiSrc.includes("append('font'"));
+  check('sheet offers font chips', sheetSrc.includes('OVERLAY_FONTS') && sheetSrc.includes('fontChip'));
   check('sheet hosts the HSV picker', sheetSrc.includes('ColorPicker'));
   check('sheet hosts the size slider', sheetSrc.includes('Slider') && sheetSrc.includes('fontSizeFromSlider'));
   check('sheet passes size to onApply', sheetSrc.includes('fontSizeFromSlider(sizeSlider)'));

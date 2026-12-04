@@ -20,8 +20,10 @@ import ColorPicker from './ColorPicker';
 import Slider from './Slider';
 import {
   OVERLAY_DEFAULT_COLOR,
+  OVERLAY_DEFAULT_FONT,
   OVERLAY_DEFAULT_POSITION,
   OVERLAY_DEFAULT_TEXT,
+  OVERLAY_FONTS,
   OVERLAY_MAX_TEXT,
   OVERLAY_POSITIONS,
   fontSizeFromSlider,
@@ -32,10 +34,10 @@ import { colors, radii, spacing, themedStyles, useTheme } from '../theme';
 export default function TextOverlaySheet({
   visible,
   busy = false,
-  // Called with (text, position, color, fontSize) when Apply is tapped.
-  // fontSize is null in Auto mode - the backend then scales to the image.
-  // The sheet closes itself only via onClose - the parent decides when work
-  // is done.
+  // Called with (text, position, color, font, fontSize) when Apply is
+  // tapped. fontSize is null in Auto mode - the backend then scales to the
+  // image. The sheet closes itself only via onClose - the parent decides
+  // when work is done.
   onApply,
   onClose,
 }) {
@@ -44,6 +46,7 @@ export default function TextOverlaySheet({
   const [text, setText] = useState(OVERLAY_DEFAULT_TEXT);
   const [position, setPosition] = useState(OVERLAY_DEFAULT_POSITION);
   const [color, setColor] = useState(OVERLAY_DEFAULT_COLOR);
+  const [font, setFont] = useState(OVERLAY_DEFAULT_FONT);
   const [sizeAuto, setSizeAuto] = useState(true);
   const [sizeSlider, setSizeSlider] = useState(sliderFromFontSize(64));
 
@@ -54,6 +57,7 @@ export default function TextOverlaySheet({
       setText(OVERLAY_DEFAULT_TEXT);
       setPosition(OVERLAY_DEFAULT_POSITION);
       setColor(OVERLAY_DEFAULT_COLOR);
+      setFont(OVERLAY_DEFAULT_FONT);
       setSizeAuto(true);
       setSizeSlider(sliderFromFontSize(64));
     }
@@ -63,7 +67,7 @@ export default function TextOverlaySheet({
     if (busy) {
       return;
     }
-    onApply(text, position, color, sizeAuto ? null : fontSizeFromSlider(sizeSlider));
+    onApply(text, position, color, font, sizeAuto ? null : fontSizeFromSlider(sizeSlider));
   };
 
   return (
@@ -98,6 +102,25 @@ export default function TextOverlaySheet({
                 returnKeyType="done"
                 onSubmitEditing={apply}
               />
+              <Text style={styles.sectionLabel}>Font</Text>
+              <View style={styles.fontRow}>
+                {OVERLAY_FONTS.map((option) => {
+                  const active = font === option.id;
+                  return (
+                    <Pressable
+                      key={option.id}
+                      style={[styles.fontChip, active && styles.fontChipActive]}
+                      onPress={() => setFont(option.id)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                    >
+                      <Text style={[styles.fontChipText, active && styles.fontChipTextActive]}>
+                        {option.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
               <Text style={styles.sectionLabel}>Colour</Text>
               <ColorPicker value={color} onChange={setColor} />
               <Text style={styles.sectionLabel}>Size</Text>
@@ -222,6 +245,34 @@ const styles = themedStyles(() => ({
     textTransform: 'uppercase',
     paddingHorizontal: spacing.lg,
     marginTop: spacing.md,
+  },
+  fontRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.lg,
+    marginTop: spacing.xs,
+  },
+  fontChip: {
+    backgroundColor: colors.control,
+    borderColor: colors.controlBorder,
+    borderWidth: 1,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 6,
+  },
+  fontChipActive: {
+    backgroundColor: colors.accentDim,
+    borderColor: colors.accent,
+  },
+  fontChipText: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  fontChipTextActive: {
+    color: colors.accent,
+    fontWeight: '800',
   },
   sizeRow: {
     flexDirection: 'row',

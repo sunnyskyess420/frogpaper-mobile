@@ -655,7 +655,7 @@ export const api = {
   //   - { localUri, fileName }  -> multipart upload, for a phone-gallery
   //     image the server has never seen.
   // Both return { image: { mime_type, width, height, data_base64 } }.
-  addText: async ({ filename, localUri, fileName, text, position, color, fontSize }) => {
+  addText: async ({ filename, localUri, fileName, text, position, color, font, fontSize }) => {
     const base = getBaseUrl();
     await accessKeyPreloadPromise;
     await deviceIdPreloadPromise;
@@ -675,6 +675,7 @@ export const api = {
           text,
           ...(position ? { position } : {}),
           ...(color ? { color } : {}),
+          ...(font ? { font } : {}),
           ...(fontSize ? { font_size: fontSize } : {}),
         }),
       });
@@ -697,6 +698,9 @@ export const api = {
     }
     if (color) {
       form.append('color', color);
+    }
+    if (font) {
+      form.append('font', font);
     }
     if (fontSize) {
       form.append('font_size', String(fontSize));

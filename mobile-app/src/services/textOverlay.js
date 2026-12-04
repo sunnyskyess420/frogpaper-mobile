@@ -28,6 +28,17 @@ export const OVERLAY_DEFAULT_POSITION = 'bottom-right';
 
 export const OVERLAY_DEFAULT_COLOR = '#ffffff';
 
+// Font families offered in the sheet. Ids match FONT_FAMILIES in
+// backend/services/text_overlay.py - the TTFs are bundled in backend/fonts.
+export const OVERLAY_FONTS = [
+  { id: 'default', label: 'Default' },
+  { id: 'anton', label: 'Anton' },
+  { id: 'bebas', label: 'Bebas' },
+  { id: 'pacifico', label: 'Pacifico' },
+  { id: 'russo', label: 'Russo' },
+];
+export const OVERLAY_DEFAULT_FONT = 'default';
+
 // Text size slider mapping: 0..1 -> font_size pixels sent to the backend
 // (clamped server-side to 10..160 anyway). Auto mode sends nothing and the
 // backend picks a size scaled to the image.
@@ -101,6 +112,7 @@ export async function applyTextOverlay({
   text,
   position = OVERLAY_DEFAULT_POSITION,
   color = OVERLAY_DEFAULT_COLOR,
+  font = OVERLAY_DEFAULT_FONT,
   fontSize = null,
   existingNames = [],
   meta = null,
@@ -119,6 +131,7 @@ export async function applyTextOverlay({
       text: cleaned,
       position,
       color,
+      font,
       fontSize,
     });
     const image = response && response.image;
@@ -159,6 +172,8 @@ export default {
   OVERLAY_MAX_TEXT,
   OVERLAY_POSITIONS,
   OVERLAY_DEFAULT_COLOR,
+  OVERLAY_FONTS,
+  OVERLAY_DEFAULT_FONT,
   OVERLAY_FONT_MIN,
   OVERLAY_FONT_MAX,
   fontSizeFromSlider,
