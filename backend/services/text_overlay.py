@@ -21,6 +21,7 @@ log = logging.getLogger("frogpaper")
 # picture. ``center`` exists for the rare deliberate caption.
 POSITIONS = (
     "top-left",
+    "top-center",
     "top-right",
     "bottom-left",
     "bottom-center",
@@ -167,6 +168,8 @@ def render_text_overlay(image_bytes, text, position=DEFAULT_POSITION, font_size=
 
     if position == "top-left":
         x, y = pad, pad
+    elif position == "top-center":
+        x, y = (width - text_w) // 2, pad
     elif position == "top-right":
         x, y = width - text_w - pad, pad
     elif position == "bottom-left":

@@ -145,8 +145,14 @@ export default function ColorPicker({ value, onChange }) {
         {...padResponder.panHandlers}
         collapsable={false}
       >
-        {cells}
+        {/* pointerEvents="none": without it each cell is its own touch
+            target and locationX/locationY arrive relative to that ~16px
+            cell instead of the pad, pinning the marker to the corner. */}
+        <View style={styles.cellsWrap} pointerEvents="none">
+          {cells}
+        </View>
         <View
+          pointerEvents="none"
           style={[
             styles.marker,
             { left: markerX - 7, top: markerY - 7, borderColor: hsv.v > 0.6 ? '#111111' : '#ffffff' },
@@ -174,6 +180,9 @@ const styles = StyleSheet.create({
     borderColor: colors.controlBorder,
     overflow: 'hidden',
     backgroundColor: colors.control,
+  },
+  cellsWrap: {
+    flex: 1,
   },
   cellRow: {
     flexDirection: 'row',

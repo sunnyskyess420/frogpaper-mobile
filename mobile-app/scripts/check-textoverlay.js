@@ -135,11 +135,10 @@ async function main() {
   const localReq = svc.overlayRequest({ source: 'local', filename: 'b.jpg', localUri: 'file://b.jpg' });
   check('local source sends uri + name', localReq && localReq.localUri === 'file://b.jpg' && localReq.fileName === 'b.jpg');
   check('no source -> null', svc.overlayRequest({ source: 'local' }) === null);
-  check('six position choices', svc.OVERLAY_POSITIONS.length === 6);
+  check('seven position choices', svc.OVERLAY_POSITIONS.length === 7);
   check('default position is bottom-right', svc.OVERLAY_DEFAULT_POSITION === 'bottom-right');
-  check('six colour choices', svc.OVERLAY_COLORS.length === 6);
+  check('top-center is offered', svc.OVERLAY_POSITIONS.some((p) => p.id === 'top-center'));
   check('default colour is white', svc.OVERLAY_DEFAULT_COLOR === '#ffffff');
-  check('colours are hex', svc.OVERLAY_COLORS.every((c) => /^#[0-9a-f]{6}$/i.test(c.id)));
   check('font slider maps 0 -> min', svc.fontSizeFromSlider(0) === svc.OVERLAY_FONT_MIN);
   check('font slider maps 1 -> max', svc.fontSizeFromSlider(1) === svc.OVERLAY_FONT_MAX);
   check('font slider midpoint is midrange', svc.fontSizeFromSlider(0.5) === Math.round((svc.OVERLAY_FONT_MIN + svc.OVERLAY_FONT_MAX) / 2));
@@ -210,7 +209,7 @@ async function main() {
   check('gallery deep-links with openOverlay', gallerySrc.includes('openOverlay: true'));
   const sheetSrc = fs.readFileSync(path.join(ROOT, 'src/components/TextOverlaySheet.js'), 'utf8');
   check('sheet prefills the credit text', sheetSrc.includes('OVERLAY_DEFAULT_TEXT'));
-  check('sheet offers colour swatches', sheetSrc.includes('OVERLAY_COLORS') && sheetSrc.includes('colorSwatch'));
+  check('sheet dropped the quick swatches', !sheetSrc.includes('colorSwatch') && !sheetSrc.includes('OVERLAY_COLORS'));
   check('sheet passes colour to onApply', sheetSrc.includes('onApply(text, position, color'));
   check('api sends colour in JSON body', apiSrc.includes('color'));
   check('api sends font_size', apiSrc.includes('font_size'));

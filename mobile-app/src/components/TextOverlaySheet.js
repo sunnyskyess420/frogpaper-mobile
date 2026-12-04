@@ -1,8 +1,8 @@
 // The "Add text" sheet, opened from Detail (and via the gallery long-press
-// sheet). One text field pre-filled with the FrogPaper credit, quick colour
-// swatches plus a full HSV picker, a size slider with an Auto mode, position
-// chips, and Apply / Cancel. The parent owns the busy state and the actual
-// work - this component only collects the choices.
+// sheet). One text field pre-filled with the FrogPaper credit, a full HSV
+// colour picker, a size slider with an Auto mode, position chips, and
+// Apply / Cancel. The parent owns the busy state and the actual work - this
+// component only collects the choices.
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -19,7 +19,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ColorPicker from './ColorPicker';
 import Slider from './Slider';
 import {
-  OVERLAY_COLORS,
   OVERLAY_DEFAULT_COLOR,
   OVERLAY_DEFAULT_POSITION,
   OVERLAY_DEFAULT_TEXT,
@@ -100,25 +99,6 @@ export default function TextOverlaySheet({
                 onSubmitEditing={apply}
               />
               <Text style={styles.sectionLabel}>Colour</Text>
-              <View style={styles.colorRow}>
-                {OVERLAY_COLORS.map((option) => {
-                  const active = color === option.id;
-                  return (
-                    <Pressable
-                      key={option.id}
-                      style={[
-                        styles.colorSwatch,
-                        { backgroundColor: option.id },
-                        active && styles.colorSwatchActive,
-                      ]}
-                      onPress={() => setColor(option.id)}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
-                      accessibilityLabel={option.label}
-                    />
-                  );
-                })}
-              </View>
               <ColorPicker value={color} onChange={setColor} />
               <Text style={styles.sectionLabel}>Size</Text>
               <View style={styles.sizeRow}>
@@ -242,22 +222,6 @@ const styles = themedStyles(() => ({
     textTransform: 'uppercase',
     paddingHorizontal: spacing.lg,
     marginTop: spacing.md,
-  },
-  colorRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    marginTop: spacing.xs,
-  },
-  colorSwatch: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    borderWidth: 2,
-    borderColor: colors.border,
-  },
-  colorSwatchActive: {
-    borderColor: colors.accent,
   },
   sizeRow: {
     flexDirection: 'row',

@@ -32,7 +32,7 @@ def make_image(size=(64, 96), mode="RGB", fmt="JPEG"):
 def main():
     print("positions and constants")
     check("default position is bottom-right", to.DEFAULT_POSITION == "bottom-right")
-    check("six presets offered", len(to.POSITIONS) == 6 and "center" in to.POSITIONS)
+    check("seven presets offered", len(to.POSITIONS) == 7 and "center" in to.POSITIONS and "top-center" in to.POSITIONS)
     check("default credit text lives on the phone side", True)  # placeholder guard
 
     print("render_text_overlay")

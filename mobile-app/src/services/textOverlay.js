@@ -19,22 +19,13 @@ export const OVERLAY_POSITIONS = [
   { id: 'bottom-center', label: 'Bottom centre' },
   { id: 'bottom-left', label: 'Bottom left' },
   { id: 'top-right', label: 'Top right' },
+  { id: 'top-center', label: 'Top centre' },
   { id: 'top-left', label: 'Top left' },
   { id: 'center', label: 'Centre' },
 ];
 
 export const OVERLAY_DEFAULT_POSITION = 'bottom-right';
 
-// Caption colours offered in the sheet (hex, matching the backend's
-// OVERLAY_COLORS). White is the default - it reads on almost any wallpaper.
-export const OVERLAY_COLORS = [
-  { id: '#ffffff', label: 'White' },
-  { id: '#111111', label: 'Black' },
-  { id: '#ffd54a', label: 'Yellow' },
-  { id: '#4dd0e1', label: 'Cyan' },
-  { id: '#f48fb1', label: 'Pink' },
-  { id: '#81c784', label: 'Green' },
-];
 export const OVERLAY_DEFAULT_COLOR = '#ffffff';
 
 // Text size slider mapping: 0..1 -> font_size pixels sent to the backend
@@ -167,7 +158,6 @@ export default {
   OVERLAY_DEFAULT_TEXT,
   OVERLAY_MAX_TEXT,
   OVERLAY_POSITIONS,
-  OVERLAY_COLORS,
   OVERLAY_DEFAULT_COLOR,
   OVERLAY_FONT_MIN,
   OVERLAY_FONT_MAX,

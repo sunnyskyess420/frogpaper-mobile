@@ -56,7 +56,14 @@ export default function Slider({
       {...responder.panHandlers}
       collapsable={false}
     >
-      <View style={[styles.track, { left: THUMB / 2, width: usable }]}>
+      {/* pointerEvents="none" on the chrome is load-bearing: on Android
+          locationX is relative to the touched child, so if the thumb or
+          track could be touch targets every drag would report ~0 and the
+          slider would pin to the left edge. */}
+      <View
+        style={[styles.track, { left: THUMB / 2, width: usable }]}
+        pointerEvents="none"
+      >
         {track}
       </View>
       <View
@@ -64,6 +71,7 @@ export default function Slider({
           styles.thumb,
           { left: thumbLeft, backgroundColor: thumbColor, opacity: disabled ? 0.4 : 1 },
         ]}
+        pointerEvents="none"
       />
     </View>
   );
@@ -77,6 +85,7 @@ const styles = StyleSheet.create({
   track: {
     position: 'absolute',
     top: (THUMB + 10 - TRACK_HEIGHT) / 2,
+    height: TRACK_HEIGHT,
     borderRadius: radii.pill,
     overflow: 'hidden',
     backgroundColor: colors.control,
