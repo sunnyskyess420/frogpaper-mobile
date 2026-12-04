@@ -1,13 +1,16 @@
 // The "Add text" sheet, opened from Detail (and via the gallery long-press
-// sheet). One text field pre-filled with the FrogPaper credit, a full HSV
-// colour picker, a size slider with an Auto mode, position chips, and
-// Apply / Cancel. The parent owns the busy state and the actual work - this
-// component only collects the choices.
-import React, { useEffect, useState } from 'react';
+// sheet). One text field pre-filled with the FrogPaper credit, a Font row,
+// a full HSV colour picker, a size slider with an Auto mode, and a preview
+// of the wallpaper where you tap or drag to place the text. Apply / Cancel.
+// The parent owns the busy state and the actual work - this component only
+// collects the choices.
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Modal,
+  PanResponder,
   Platform,
   Pressable,
   ScrollView,
@@ -21,54 +24,143 @@ import Slider from './Slider';
 import {
   OVERLAY_DEFAULT_COLOR,
   OVERLAY_DEFAULT_FONT,
-  OVERLAY_DEFAULT_POSITION,
+  OVERLAY_DEFAULT_PLACEMENT,
   OVERLAY_DEFAULT_TEXT,
   OVERLAY_FONTS,
   OVERLAY_MAX_TEXT,
-  OVERLAY_POSITIONS,
   fontSizeFromSlider,
   sliderFromFontSize,
 } from '../services/textOverlay';
 import { colors, radii, spacing, themedStyles, useTheme } from '../theme';
 
+const PREVIEW_HEIGHT = 210;
+
+function clamp01(v) {
+  return Math.max(0, Math.min(1, v));
+}
+
+// Marker 'T' needs to contrast with whatever colour was picked - light
+// colours get a dark glyph, dark colours keep white.
+function markerGlyphColor(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
+  if (!m) {
+    return '#ffffff';
+  }
+  const n = parseInt(m[1], 16);
+  const lum = 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
+  return lum > 150 ? '#111111' : '#ffffff';
+}
+
 export default function TextOverlaySheet({
   visible,
   busy = false,
-  // Called with (text, position, color, font, fontSize) when Apply is
-  // tapped. fontSize is null in Auto mode - the backend then scales to the
-  // image. The sheet closes itself only via onClose - the parent decides
-  // when work is done.
+  // uri of the wallpaper being captioned - shown in the placement preview.
+  previewUri = null,
+  // Called with { text, color, font, fontSize, x, y } when Apply is tapped.
+  // fontSize is null in Auto mode - the backend then scales to the image.
+  // x/y are 0..1 fractions of the image; the text centres on the point.
+  // The sheet closes itself only via onClose - the parent decides when work
+  // is done.
   onApply,
   onClose,
 }) {
   useTheme();
   const insets = useSafeAreaInsets();
   const [text, setText] = useState(OVERLAY_DEFAULT_TEXT);
-  const [position, setPosition] = useState(OVERLAY_DEFAULT_POSITION);
   const [color, setColor] = useState(OVERLAY_DEFAULT_COLOR);
   const [font, setFont] = useState(OVERLAY_DEFAULT_FONT);
   const [sizeAuto, setSizeAuto] = useState(true);
   const [sizeSlider, setSizeSlider] = useState(sliderFromFontSize(64));
+  const [placement, setPlacement] = useState(OVERLAY_DEFAULT_PLACEMENT);
+  const [boxSize, setBoxSize] = useState({ w: 0, h: PREVIEW_HEIGHT });
+  const [imgSize, setImgSize] = useState(null);
 
-  // Every open starts fresh: default credit text, default corner, white,
-  // auto size.
+  // Every open starts fresh: default credit text, white, default font, auto
+  // size, bottom-right-ish placement.
   useEffect(() => {
     if (visible) {
       setText(OVERLAY_DEFAULT_TEXT);
-      setPosition(OVERLAY_DEFAULT_POSITION);
       setColor(OVERLAY_DEFAULT_COLOR);
       setFont(OVERLAY_DEFAULT_FONT);
       setSizeAuto(true);
       setSizeSlider(sliderFromFontSize(64));
+      setPlacement(OVERLAY_DEFAULT_PLACEMENT);
+      setImgSize(null);
     }
   }, [visible]);
+
+  // The preview shows the real wallpaper letterboxed (contain) inside a
+  // fixed-height box; we need its pixel size to map touches back to 0..1
+  // fractions of the image itself.
+  useEffect(() => {
+    if (!visible || !previewUri) {
+      return undefined;
+    }
+    let cancelled = false;
+    Image.getSize(
+      previewUri,
+      (w, h) => {
+        if (!cancelled && w > 0 && h > 0) {
+          setImgSize({ w, h });
+        }
+      },
+      () => {}
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [visible, previewUri]);
+
+  // Where the image actually lands inside the preview box (letterboxed).
+  const fit = (() => {
+    if (!imgSize || !boxSize.w) {
+      return null;
+    }
+    const scale = Math.min(boxSize.w / imgSize.w, boxSize.h / imgSize.h);
+    const w = imgSize.w * scale;
+    const h = imgSize.h * scale;
+    return { x: (boxSize.w - w) / 2, y: (boxSize.h - h) / 2, w, h };
+  })();
+
+  // Pan responder reads the freshest layout through a ref (created once).
+  const latest = useRef({ fit, placement });
+  latest.current = { fit, placement };
+  const placeResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderGrant: (e) => place(e),
+      onPanResponderMove: (e) => place(e),
+      onPanResponderTerminationRequest: () => false,
+    })
+  ).current;
+
+  function place(e) {
+    const { fit: f } = latest.current;
+    if (!f || !f.w || !f.h) {
+      return;
+    }
+    const x = clamp01((e.nativeEvent.locationX - f.x) / f.w);
+    const y = clamp01((e.nativeEvent.locationY - f.y) / f.h);
+    setPlacement((prev) => (prev.x === x && prev.y === y ? prev : { x, y }));
+  }
 
   const apply = () => {
     if (busy) {
       return;
     }
-    onApply(text, position, color, font, sizeAuto ? null : fontSizeFromSlider(sizeSlider));
+    onApply({
+      text,
+      color,
+      font,
+      fontSize: sizeAuto ? null : fontSizeFromSlider(sizeSlider),
+      x: placement.x,
+      y: placement.y,
+    });
   };
+
+  const markerLeft = fit ? fit.x + placement.x * fit.w : 0;
+  const markerTop = fit ? fit.y + placement.y * fit.h : 0;
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -149,24 +241,42 @@ export default function TextOverlaySheet({
                 </Text>
               </View>
               <Text style={styles.sectionLabel}>Position</Text>
-              <View style={styles.positionRow}>
-                {OVERLAY_POSITIONS.map((option) => {
-                  const active = position === option.id;
-                  return (
-                    <Pressable
-                      key={option.id}
-                      style={[styles.positionChip, active && styles.positionChipActive]}
-                      onPress={() => setPosition(option.id)}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
+              <View
+                style={styles.previewBox}
+                onLayout={(e) =>
+                  setBoxSize({
+                    w: e.nativeEvent.layout.width,
+                    h: e.nativeEvent.layout.height,
+                  })
+                }
+                {...placeResponder.panHandlers}
+                collapsable={false}
+              >
+                {previewUri && fit ? (
+                  <>
+                    <View
+                      pointerEvents="none"
+                      style={[
+                        styles.previewImage,
+                        { left: fit.x, top: fit.y, width: fit.w, height: fit.h },
+                      ]}
                     >
-                      <Text style={[styles.positionChipText, active && styles.positionChipTextActive]}>
-                        {option.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
+                      <Image source={{ uri: previewUri }} style={styles.previewImg} resizeMode="cover" />
+                    </View>
+                    <View
+                      pointerEvents="none"
+                      style={[styles.marker, { left: markerLeft - 11, top: markerTop - 11, backgroundColor: color }]}
+                    >
+                      <Text style={[styles.markerText, { color: markerGlyphColor(color) }]}>T</Text>
+                    </View>
+                  </>
+                ) : (
+                  <Text style={styles.previewHint}>
+                    {previewUri ? 'Loading preview…' : 'No preview available'}
+                  </Text>
+                )}
               </View>
+              <Text style={styles.previewNote}>Tap or drag on the preview to place the text.</Text>
             </ScrollView>
             <View style={styles.buttonRow}>
               <Pressable style={styles.secondaryButton} onPress={onClose} disabled={busy}>
@@ -315,33 +425,48 @@ const styles = themedStyles(() => ({
     minWidth: 38,
     textAlign: 'right',
   },
-  positionRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
+  previewBox: {
+    height: PREVIEW_HEIGHT,
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.xs,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.controlBorder,
+    backgroundColor: colors.control,
+    overflow: 'hidden',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  previewImage: {
+    position: 'absolute',
+  },
+  previewImg: {
+    width: '100%',
+    height: '100%',
+  },
+  previewHint: {
+    color: colors.muted,
+    fontSize: 13,
+  },
+  previewNote: {
+    color: colors.muted,
+    fontSize: 11,
     paddingHorizontal: spacing.lg,
     marginTop: spacing.xs,
     marginBottom: spacing.sm,
   },
-  positionChip: {
-    backgroundColor: colors.control,
-    borderColor: colors.controlBorder,
-    borderWidth: 1,
-    borderRadius: radii.pill,
-    paddingHorizontal: spacing.sm + 2,
-    paddingVertical: 6,
+  marker: {
+    position: 'absolute',
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    borderColor: '#ffffff',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  positionChipActive: {
-    backgroundColor: colors.accentDim,
-    borderColor: colors.accent,
-  },
-  positionChipText: {
-    color: colors.muted,
+  markerText: {
     fontSize: 12,
-    fontWeight: '700',
-  },
-  positionChipTextActive: {
-    color: colors.accent,
     fontWeight: '800',
   },
   buttonRow: {

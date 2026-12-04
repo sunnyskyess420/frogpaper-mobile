@@ -39,6 +39,10 @@ export const OVERLAY_FONTS = [
 ];
 export const OVERLAY_DEFAULT_FONT = 'default';
 
+// Tap-to-place default: bottom-right-ish, matching the old preset default.
+// x/y are 0..1 fractions of the image; the text centres on the point.
+export const OVERLAY_DEFAULT_PLACEMENT = { x: 0.82, y: 0.9 };
+
 // Text size slider mapping: 0..1 -> font_size pixels sent to the backend
 // (clamped server-side to 10..160 anyway). Auto mode sends nothing and the
 // backend picks a size scaled to the image.
@@ -114,6 +118,7 @@ export async function applyTextOverlay({
   color = OVERLAY_DEFAULT_COLOR,
   font = OVERLAY_DEFAULT_FONT,
   fontSize = null,
+  placement = null,
   existingNames = [],
   meta = null,
 }) {
@@ -133,6 +138,7 @@ export async function applyTextOverlay({
       color,
       font,
       fontSize,
+      ...(placement ? { x: placement.x, y: placement.y } : {}),
     });
     const image = response && response.image;
     const data = image && image.data_base64;
@@ -174,6 +180,7 @@ export default {
   OVERLAY_DEFAULT_COLOR,
   OVERLAY_FONTS,
   OVERLAY_DEFAULT_FONT,
+  OVERLAY_DEFAULT_PLACEMENT,
   OVERLAY_FONT_MIN,
   OVERLAY_FONT_MAX,
   fontSizeFromSlider,

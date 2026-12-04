@@ -77,6 +77,13 @@ def main():
     clamped, _, _, _ = to.render_text_overlay(big, "Made With FrogPaper", font_size=99999)
     check("huge font_size clamps to max", clamped == maxed)
 
+    # Tap-to-place x/y fractions win over presets; they clamp to the frame.
+    placed, _, pw, ph = to.render_text_overlay(src, "Made With FrogPaper", x=0.5, y=0.5)
+    check("x/y placement renders", len(placed) > 0 and (pw, ph) == (64, 96))
+    check("placement differs from default corner", placed != data)
+    edge, _, _, _ = to.render_text_overlay(src, "Made With FrogPaper", x=5, y=-1)
+    check("placement fractions clamp", len(edge) > 0)
+
     # Alpha source stays PNG.
     rgba = make_image(mode="RGBA", fmt="PNG")
     pdata, pmime, _, _ = to.render_text_overlay(rgba, "hi", position="center")
@@ -101,6 +108,12 @@ def main():
         check("rejects unknown position", False)
     except ValueError:
         check("rejects unknown position", True)
+
+    try:
+        to.render_text_overlay(src, "ok", x="sideways")
+        check("rejects non-numeric placement", False)
+    except ValueError:
+        check("rejects non-numeric placement", True)
 
     try:
         to.render_text_overlay(b"not an image", "ok")

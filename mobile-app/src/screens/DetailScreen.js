@@ -566,7 +566,7 @@ export default function DetailScreen() {
   // "Add text": the backend draws the caption onto a copy and the styled
   // file lands in the phone gallery (source 'phone', *_styled_text name so it
   // files under the Styled bucket). The original is never touched.
-  const doApplyText = async (text, position, color, font, fontSize) => {
+  const doApplyText = async ({ text, color, font, fontSize, x, y }) => {
     if (textBusy || !detail) {
       return;
     }
@@ -578,10 +578,10 @@ export default function DetailScreen() {
         filename,
         localUri,
         text,
-        position,
         color,
         font,
         fontSize,
+        placement: { x, y },
         existingNames: filenames,
         meta: localEntry ? localEntry.meta : null,
       });
@@ -934,6 +934,7 @@ export default function DetailScreen() {
       <TextOverlaySheet
         visible={textSheetOpen}
         busy={textBusy}
+        previewUri={isLocal ? localUri : api.imageUrl(filename)}
         onApply={doApplyText}
         onClose={() => setTextSheetOpen(false)}
       />

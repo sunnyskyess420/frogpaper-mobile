@@ -132,7 +132,18 @@ def _luminance(rgb):
     return int(0.299 * r + 0.587 * g + 0.114 * b)
 
 
-def render_text_overlay(image_bytes, text, position=DEFAULT_POSITION, font_size=None, color=None, font=None):
+def _fraction(value, label):
+    """Parse a 0..1 placement fraction; None stays None, junk raises."""
+    if value in (None, ""):
+        return None
+    try:
+        f = float(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{label} must be a number between 0 and 1.")
+    return max(0.0, min(1.0, f))
+
+
+def render_text_overlay(image_bytes, text, position=DEFAULT_POSITION, font_size=None, color=None, font=None, x=None, y=None):
     """Draw ``text`` onto ``image_bytes`` and return the result.
 
     Returns ``(data: bytes, mime_type: str, width: int, height: int)``.
@@ -152,6 +163,11 @@ def render_text_overlay(image_bytes, text, position=DEFAULT_POSITION, font_size=
         raise ValueError(f"Unknown position '{position}'.")
     fill_rgb = _color_rgb(color) if color else (255, 255, 255)
     family = font if font in FONT_FAMILIES else DEFAULT_FONT
+    # Tap-to-place: x/y are 0..1 fractions of the image and win over the
+    # position presets when both arrive. The text's centre lands on the
+    # point, then clamps inside the frame like every preset does.
+    place_x = _fraction(x, "x")
+    place_y = _fraction(y, "y")
 
     try:
         img = Image.open(io.BytesIO(image_bytes))
@@ -189,7 +205,10 @@ def render_text_overlay(image_bytes, text, position=DEFAULT_POSITION, font_size=
     text_h = bbox[3] - bbox[1]
     pad = max(_MIN_PADDING, int(min(width, height) * _PADDING_RATIO))
 
-    if position == "top-left":
+    if place_x is not None and place_y is not None:
+        x = place_x * width - text_w / 2
+        y = place_y * height - text_h / 2
+    elif position == "top-left":
         x, y = pad, pad
     elif position == "top-center":
         x, y = (width - text_w) // 2, pad

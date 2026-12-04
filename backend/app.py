@@ -914,6 +914,8 @@ def text_overlay():
             return _error_response("font_size must be a number.", 400)
     color = str(data.get("color") or "").strip() or None
     font = str(data.get("font") or "").strip() or None
+    place_x = data.get("x")
+    place_y = data.get("y")
 
     image_bytes = None
     if is_json and data.get("filename"):
@@ -942,7 +944,8 @@ def text_overlay():
 
     try:
         rendered, mime_type, width, height = render_text_overlay(
-            image_bytes, text, position=position, font_size=font_size, color=color, font=font
+            image_bytes, text, position=position, font_size=font_size, color=color, font=font,
+            x=place_x, y=place_y
         )
     except ValueError as exc:
         return _error_response(str(exc), 400)
