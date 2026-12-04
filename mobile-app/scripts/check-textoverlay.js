@@ -65,6 +65,23 @@ const mocks = {
   './api': apiStub,
   './localGallery': localGalleryStub,
   './errorLog': { recordError: () => {} },
+  // ColourPicker/Slider pull in RN + theme at import time; stub them so the
+  // HSV math can be checked headlessly.
+  'react-native': {
+    PanResponder: { create: () => ({ panHandlers: {} }) },
+    StyleSheet: { create: (s) => s },
+    View: function View() {
+      return null;
+    },
+  },
+  '../theme': {
+    colors: { control: '#333', controlBorder: '#444', accent: '#fff' },
+    radii: { md: 8, pill: 999 },
+    spacing: { xs: 4, sm: 8, md: 12, lg: 16 },
+  },
+  './Slider': function Slider() {
+    return null;
+  },
 };
 
 const originalLoad = Module._load;
@@ -84,13 +101,17 @@ Module._extensions['.js'] = function (mod, filename) {
     filename,
     babelrc: false,
     configFile: false,
-    plugins: [require.resolve('@babel/plugin-transform-modules-commonjs')],
+    plugins: [
+      require.resolve('@babel/plugin-transform-modules-commonjs'),
+      require.resolve('@babel/plugin-transform-react-jsx'),
+    ],
   });
   mod._compile(code, filename);
 };
 
 const svcPath = path.join(ROOT, 'src/services/textOverlay.js');
 const svc = require(svcPath);
+const cp = require(path.join(ROOT, 'src/components/ColorPicker.js'));
 
 async function main() {
   console.log('naming');
@@ -119,6 +140,20 @@ async function main() {
   check('six colour choices', svc.OVERLAY_COLORS.length === 6);
   check('default colour is white', svc.OVERLAY_DEFAULT_COLOR === '#ffffff');
   check('colours are hex', svc.OVERLAY_COLORS.every((c) => /^#[0-9a-f]{6}$/i.test(c.id)));
+  check('font slider maps 0 -> min', svc.fontSizeFromSlider(0) === svc.OVERLAY_FONT_MIN);
+  check('font slider maps 1 -> max', svc.fontSizeFromSlider(1) === svc.OVERLAY_FONT_MAX);
+  check('font slider midpoint is midrange', svc.fontSizeFromSlider(0.5) === Math.round((svc.OVERLAY_FONT_MIN + svc.OVERLAY_FONT_MAX) / 2));
+  check('font slider clamps', svc.fontSizeFromSlider(9) === svc.OVERLAY_FONT_MAX && svc.fontSizeFromSlider(-2) === svc.OVERLAY_FONT_MIN);
+  check('font size -> slider round-trips', Math.abs(svc.sliderFromFontSize(80) - (80 - svc.OVERLAY_FONT_MIN) / (svc.OVERLAY_FONT_MAX - svc.OVERLAY_FONT_MIN)) < 0.001);
+
+  console.log('colour math');
+  check('red parses to hue 0', Math.abs(cp.hexToHsv('#ff0000').h) < 0.001);
+  check('white is zero saturation', cp.hexToHsv('#ffffff').s === 0 && cp.hexToHsv('#ffffff').v === 1);
+  check('black is zero value', cp.hexToHsv('#000000').v === 0);
+  check('hsv->hex->hsv round-trips red', cp.hsvToHex(0, 1, 1) === '#ff0000');
+  check('hsv->hex->hsv round-trips green', cp.hsvToHex(120, 1, 1) === '#00ff00');
+  check('mid grey round-trips', cp.hexToHsv(cp.hsvToHex(200, 0.5, 0.5)).h > 199 && cp.hexToHsv(cp.hsvToHex(200, 0.5, 0.5)).h < 201);
+  check('bad hex falls back to white', cp.hexToHsv('junk').v === 1 && cp.hexToHsv('junk').s === 0);
 
   console.log('orchestration');
   apiCalls.length = 0;
@@ -130,11 +165,12 @@ async function main() {
     text: '  Made   With\nFrogPaper  ',
     position: 'bottom-left',
     color: '#ffd54a',
+    fontSize: 72,
     existingNames: ['gen_1.jpg', 'gen_1_styled_text.jpg'],
     meta: { prompt: 'a frog', provider: 'pollinations' },
   });
   check('apply succeeds', ok.ok === true, JSON.stringify(ok));
-  check('api got cleaned text + position + colour', apiCalls[0] && apiCalls[0].text === 'Made With FrogPaper' && apiCalls[0].position === 'bottom-left' && apiCalls[0].color === '#ffd54a' && apiCalls[0].filename === 'gen_1.jpg');
+  check('api got cleaned text + position + colour + size', apiCalls[0] && apiCalls[0].text === 'Made With FrogPaper' && apiCalls[0].position === 'bottom-left' && apiCalls[0].color === '#ffd54a' && apiCalls[0].fontSize === 72 && apiCalls[0].filename === 'gen_1.jpg');
   check('saved with deduped styled name', savedImages[0] && savedImages[0].filename === 'gen_1_styled_text-2.jpg', savedImages[0] && savedImages[0].filename);
   check('saved base64 bytes', savedImages[0] && savedImages[0].bytes === 'aGk=');
   check('meta carried over + overlay noted', savedImages[0] && savedImages[0].meta.prompt === 'a frog' && savedImages[0].meta.overlayText === 'Made With FrogPaper' && savedImages[0].meta.source === 'phone');
@@ -175,8 +211,12 @@ async function main() {
   const sheetSrc = fs.readFileSync(path.join(ROOT, 'src/components/TextOverlaySheet.js'), 'utf8');
   check('sheet prefills the credit text', sheetSrc.includes('OVERLAY_DEFAULT_TEXT'));
   check('sheet offers colour swatches', sheetSrc.includes('OVERLAY_COLORS') && sheetSrc.includes('colorSwatch'));
-  check('sheet passes colour to onApply', sheetSrc.includes('onApply(text, position, color)'));
+  check('sheet passes colour to onApply', sheetSrc.includes('onApply(text, position, color'));
   check('api sends colour in JSON body', apiSrc.includes('color'));
+  check('api sends font_size', apiSrc.includes('font_size'));
+  check('sheet hosts the HSV picker', sheetSrc.includes('ColorPicker'));
+  check('sheet hosts the size slider', sheetSrc.includes('Slider') && sheetSrc.includes('fontSizeFromSlider'));
+  check('sheet passes size to onApply', sheetSrc.includes('fontSizeFromSlider(sizeSlider)'));
 
   console.log(`\n${passes} passed, ${failures} failed`);
   process.exit(failures === 0 ? 0 : 1);

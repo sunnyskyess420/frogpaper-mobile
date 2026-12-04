@@ -37,6 +37,20 @@ export const OVERLAY_COLORS = [
 ];
 export const OVERLAY_DEFAULT_COLOR = '#ffffff';
 
+// Text size slider mapping: 0..1 -> font_size pixels sent to the backend
+// (clamped server-side to 10..160 anyway). Auto mode sends nothing and the
+// backend picks a size scaled to the image.
+export const OVERLAY_FONT_MIN = 16;
+export const OVERLAY_FONT_MAX = 120;
+export function fontSizeFromSlider(v) {
+  const t = Math.max(0, Math.min(1, Number(v) || 0));
+  return Math.round(OVERLAY_FONT_MIN + t * (OVERLAY_FONT_MAX - OVERLAY_FONT_MIN));
+}
+export function sliderFromFontSize(px) {
+  const p = Math.max(OVERLAY_FONT_MIN, Math.min(OVERLAY_FONT_MAX, Number(px) || OVERLAY_FONT_MIN));
+  return (p - OVERLAY_FONT_MIN) / (OVERLAY_FONT_MAX - OVERLAY_FONT_MIN);
+}
+
 // Filename for the styled copy: "<stem>_styled_text<ext>". The "_styled" tag
 // is what galleryFilters.bucketOf() keys on, so the copy files itself under
 // Styled without any extra bookkeeping.
@@ -96,6 +110,7 @@ export async function applyTextOverlay({
   text,
   position = OVERLAY_DEFAULT_POSITION,
   color = OVERLAY_DEFAULT_COLOR,
+  fontSize = null,
   existingNames = [],
   meta = null,
 }) {
@@ -113,6 +128,7 @@ export async function applyTextOverlay({
       text: cleaned,
       position,
       color,
+      fontSize,
     });
     const image = response && response.image;
     const data = image && image.data_base64;
@@ -153,6 +169,10 @@ export default {
   OVERLAY_POSITIONS,
   OVERLAY_COLORS,
   OVERLAY_DEFAULT_COLOR,
+  OVERLAY_FONT_MIN,
+  OVERLAY_FONT_MAX,
+  fontSizeFromSlider,
+  sliderFromFontSize,
   OVERLAY_DEFAULT_POSITION,
   overlayBaseName,
   uniqueOverlayName,

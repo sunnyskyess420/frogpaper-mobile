@@ -1,7 +1,8 @@
 // The "Add text" sheet, opened from Detail (and via the gallery long-press
-// sheet). One text field pre-filled with the FrogPaper credit, a row of
-// position chips, and Apply / Cancel. The parent owns the busy state and the
-// actual work - this component only collects the two choices.
+// sheet). One text field pre-filled with the FrogPaper credit, quick colour
+// swatches plus a full HSV picker, a size slider with an Auto mode, position
+// chips, and Apply / Cancel. The parent owns the busy state and the actual
+// work - this component only collects the choices.
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -9,11 +10,14 @@ import {
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import ColorPicker from './ColorPicker';
+import Slider from './Slider';
 import {
   OVERLAY_COLORS,
   OVERLAY_DEFAULT_COLOR,
@@ -21,14 +25,18 @@ import {
   OVERLAY_DEFAULT_TEXT,
   OVERLAY_MAX_TEXT,
   OVERLAY_POSITIONS,
+  fontSizeFromSlider,
+  sliderFromFontSize,
 } from '../services/textOverlay';
 import { colors, radii, spacing, themedStyles, useTheme } from '../theme';
 
 export default function TextOverlaySheet({
   visible,
   busy = false,
-  // Called with (text, position, color) when Apply is tapped. The sheet closes
-  // itself only via onClose - the parent decides when work is done.
+  // Called with (text, position, color, fontSize) when Apply is tapped.
+  // fontSize is null in Auto mode - the backend then scales to the image.
+  // The sheet closes itself only via onClose - the parent decides when work
+  // is done.
   onApply,
   onClose,
 }) {
@@ -37,13 +45,18 @@ export default function TextOverlaySheet({
   const [text, setText] = useState(OVERLAY_DEFAULT_TEXT);
   const [position, setPosition] = useState(OVERLAY_DEFAULT_POSITION);
   const [color, setColor] = useState(OVERLAY_DEFAULT_COLOR);
+  const [sizeAuto, setSizeAuto] = useState(true);
+  const [sizeSlider, setSizeSlider] = useState(sliderFromFontSize(64));
 
-  // Every open starts fresh: default credit text, default corner, white.
+  // Every open starts fresh: default credit text, default corner, white,
+  // auto size.
   useEffect(() => {
     if (visible) {
       setText(OVERLAY_DEFAULT_TEXT);
       setPosition(OVERLAY_DEFAULT_POSITION);
       setColor(OVERLAY_DEFAULT_COLOR);
+      setSizeAuto(true);
+      setSizeSlider(sliderFromFontSize(64));
     }
   }, [visible]);
 
@@ -51,7 +64,7 @@ export default function TextOverlaySheet({
     if (busy) {
       return;
     }
-    onApply(text, position, color);
+    onApply(text, position, color, sizeAuto ? null : fontSizeFromSlider(sizeSlider));
   };
 
   return (
@@ -70,56 +83,88 @@ export default function TextOverlaySheet({
               Drawn onto a copy of this wallpaper and saved on this phone - the
               original is not changed.
             </Text>
-            <TextInput
-              style={styles.input}
-              value={text}
-              onChangeText={setText}
-              placeholder={OVERLAY_DEFAULT_TEXT}
-              placeholderTextColor={colors.muted}
-              maxLength={OVERLAY_MAX_TEXT}
-              autoFocus
-              returnKeyType="done"
-              onSubmitEditing={apply}
-            />
-            <Text style={styles.sectionLabel}>Colour</Text>
-            <View style={styles.colorRow}>
-              {OVERLAY_COLORS.map((option) => {
-                const active = color === option.id;
-                return (
-                  <Pressable
-                    key={option.id}
-                    style={[
-                      styles.colorSwatch,
-                      { backgroundColor: option.id },
-                      active && styles.colorSwatchActive,
-                    ]}
-                    onPress={() => setColor(option.id)}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                    accessibilityLabel={option.label}
+            <ScrollView
+              style={styles.scroll}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              <TextInput
+                style={styles.input}
+                value={text}
+                onChangeText={setText}
+                placeholder={OVERLAY_DEFAULT_TEXT}
+                placeholderTextColor={colors.muted}
+                maxLength={OVERLAY_MAX_TEXT}
+                autoFocus
+                returnKeyType="done"
+                onSubmitEditing={apply}
+              />
+              <Text style={styles.sectionLabel}>Colour</Text>
+              <View style={styles.colorRow}>
+                {OVERLAY_COLORS.map((option) => {
+                  const active = color === option.id;
+                  return (
+                    <Pressable
+                      key={option.id}
+                      style={[
+                        styles.colorSwatch,
+                        { backgroundColor: option.id },
+                        active && styles.colorSwatchActive,
+                      ]}
+                      onPress={() => setColor(option.id)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      accessibilityLabel={option.label}
+                    />
+                  );
+                })}
+              </View>
+              <ColorPicker value={color} onChange={setColor} />
+              <Text style={styles.sectionLabel}>Size</Text>
+              <View style={styles.sizeRow}>
+                <Pressable
+                  style={[styles.autoChip, sizeAuto && styles.autoChipActive]}
+                  onPress={() => setSizeAuto((v) => !v)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: sizeAuto }}
+                >
+                  <Text style={[styles.autoChipText, sizeAuto && styles.autoChipTextActive]}>
+                    Auto
+                  </Text>
+                </Pressable>
+                <View style={styles.sizeSliderWrap}>
+                  <Slider
+                    value={sizeSlider}
+                    onChange={setSizeSlider}
+                    disabled={sizeAuto}
+                    thumbColor={color}
+                    track={<View style={[styles.sizeTrack, { backgroundColor: color }]} />}
                   />
-                );
-              })}
-            </View>
-            <Text style={styles.sectionLabel}>Position</Text>
-            <View style={styles.positionRow}>
-              {OVERLAY_POSITIONS.map((option) => {
-                const active = position === option.id;
-                return (
-                  <Pressable
-                    key={option.id}
-                    style={[styles.positionChip, active && styles.positionChipActive]}
-                    onPress={() => setPosition(option.id)}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                  >
-                    <Text style={[styles.positionChipText, active && styles.positionChipTextActive]}>
-                      {option.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+                </View>
+                <Text style={styles.sizeValue}>
+                  {sizeAuto ? 'Auto' : `${fontSizeFromSlider(sizeSlider)}px`}
+                </Text>
+              </View>
+              <Text style={styles.sectionLabel}>Position</Text>
+              <View style={styles.positionRow}>
+                {OVERLAY_POSITIONS.map((option) => {
+                  const active = position === option.id;
+                  return (
+                    <Pressable
+                      key={option.id}
+                      style={[styles.positionChip, active && styles.positionChipActive]}
+                      onPress={() => setPosition(option.id)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                    >
+                      <Text style={[styles.positionChipText, active && styles.positionChipTextActive]}>
+                        {option.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </ScrollView>
             <View style={styles.buttonRow}>
               <Pressable style={styles.secondaryButton} onPress={onClose} disabled={busy}>
                 <Text style={styles.secondaryButtonText}>Cancel</Text>
@@ -159,6 +204,7 @@ const styles = themedStyles(() => ({
     borderColor: colors.border,
     borderWidth: 1,
     paddingTop: spacing.md,
+    maxHeight: '88%',
   },
   sheetTitle: {
     color: colors.text,
@@ -173,6 +219,9 @@ const styles = themedStyles(() => ({
     lineHeight: 17,
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.sm,
+  },
+  scroll: {
+    flexGrow: 0,
   },
   input: {
     backgroundColor: colors.control,
@@ -210,12 +259,54 @@ const styles = themedStyles(() => ({
   colorSwatchActive: {
     borderColor: colors.accent,
   },
+  sizeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    marginTop: spacing.xs,
+  },
+  autoChip: {
+    backgroundColor: colors.control,
+    borderColor: colors.controlBorder,
+    borderWidth: 1,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 6,
+  },
+  autoChipActive: {
+    backgroundColor: colors.accentDim,
+    borderColor: colors.accent,
+  },
+  autoChipText: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  autoChipTextActive: {
+    color: colors.accent,
+    fontWeight: '800',
+  },
+  sizeSliderWrap: {
+    flex: 1,
+  },
+  sizeTrack: {
+    flex: 1,
+  },
+  sizeValue: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: '700',
+    minWidth: 38,
+    textAlign: 'right',
+  },
   positionRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.xs,
     paddingHorizontal: spacing.lg,
-    marginTop: spacing.md,
+    marginTop: spacing.xs,
+    marginBottom: spacing.sm,
   },
   positionChip: {
     backgroundColor: colors.control,
@@ -242,7 +333,7 @@ const styles = themedStyles(() => ({
     flexDirection: 'row',
     gap: spacing.sm,
     paddingHorizontal: spacing.lg,
-    marginTop: spacing.lg,
+    marginTop: spacing.sm,
   },
   primaryButton: {
     flex: 1,

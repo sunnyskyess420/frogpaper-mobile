@@ -61,6 +61,16 @@ def main():
     fallback, _, _, _ = to.render_text_overlay(src, "Made With FrogPaper", color="not-a-colour")
     check("bad colour falls back to default", fallback == data)
 
+    # Font size is honoured and clamped, not trusted blindly. Needs a big
+    # enough canvas that the two sizes don't both shrink to the minimum.
+    big = make_image(size=(400, 600))
+    small, _, _, _ = to.render_text_overlay(big, "Made With FrogPaper", font_size=20)
+    large, _, _, _ = to.render_text_overlay(big, "Made With FrogPaper", font_size=120)
+    check("font size changes output", small != large)
+    maxed, _, _, _ = to.render_text_overlay(big, "Made With FrogPaper", font_size=to.MAX_FONT_SIZE)
+    clamped, _, _, _ = to.render_text_overlay(big, "Made With FrogPaper", font_size=99999)
+    check("huge font_size clamps to max", clamped == maxed)
+
     # Alpha source stays PNG.
     rgba = make_image(mode="RGBA", fmt="PNG")
     pdata, pmime, _, _ = to.render_text_overlay(rgba, "hi", position="center")
