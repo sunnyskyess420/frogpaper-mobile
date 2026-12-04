@@ -1,0 +1,181 @@
+#!/usr/bin/env node
+/**
+ * check-textoverlay.js - headless checks for the "Add text" wallpaper overlay.
+ *
+ *     node scripts/check-textoverlay.js
+ *     npm run check:textoverlay
+ *
+ * No device, no network, no backend. Proves:
+ *   1. naming: styled copies get "*_styled_text" names (Styled bucket) and
+ *      dedupe against names already in the gallery
+ *   2. request shaping: server images go as { filename } JSON, phone images
+ *      as a file upload
+ *   3. orchestration: applyTextOverlay calls the API, then saves the returned
+ *      base64 into the phone gallery with the source meta carried over
+ *   4. wiring: api.js posts to /api/text, DetailScreen hosts the sheet, and
+ *      the gallery long-press sheet can deep-link into it
+ */
+
+const fs = require('fs');
+const path = require('path');
+const Module = require('module');
+const babel = require('@babel/core');
+
+const ROOT = path.resolve(__dirname, '..');
+const PASS = '\x1b[32m[PASS]\x1b[0m';
+const FAIL = '\x1b[31m[FAIL]\x1b[0m';
+
+let passes = 0;
+let failures = 0;
+function check(name, condition, detail) {
+  if (condition) {
+    passes += 1;
+    console.log(`${PASS} ${name}`);
+  } else {
+    failures += 1;
+    console.log(`${FAIL} ${name}${detail ? ` -> ${detail}` : ''}`);
+  }
+}
+
+// --- stubs for the service's imports ----------------------------------------
+const apiCalls = [];
+let apiResponse = { image: { mime_type: 'image/jpeg', data_base64: 'aGk=' } };
+let apiError = null;
+const apiStub = {
+  addText: async (args) => {
+    apiCalls.push(args);
+    if (apiError) {
+      throw apiError;
+    }
+    return apiResponse;
+  },
+};
+
+const savedImages = [];
+let saveResult = { ok: true, filename: 'x', uri: 'file://x', size: 1 };
+const localGalleryStub = {
+  SOURCE_PHONE: 'phone',
+  saveLocalImage: async (opts) => {
+    savedImages.push(opts);
+    return saveResult;
+  },
+};
+
+const mocks = {
+  './api': apiStub,
+  './localGallery': localGalleryStub,
+  './errorLog': { recordError: () => {} },
+};
+
+const originalLoad = Module._load;
+Module._load = function patchedLoad(request, parent, isMain) {
+  if (Object.prototype.hasOwnProperty.call(mocks, request)) {
+    return mocks[request];
+  }
+  return originalLoad.call(this, request, parent, isMain);
+};
+
+const originalJs = Module._extensions['.js'];
+Module._extensions['.js'] = function (mod, filename) {
+  if (filename.includes('node_modules')) {
+    return originalJs(mod, filename);
+  }
+  const { code } = babel.transformSync(fs.readFileSync(filename, 'utf8'), {
+    filename,
+    babelrc: false,
+    configFile: false,
+    plugins: [require.resolve('@babel/plugin-transform-modules-commonjs')],
+  });
+  mod._compile(code, filename);
+};
+
+const svcPath = path.join(ROOT, 'src/services/textOverlay.js');
+const svc = require(svcPath);
+
+async function main() {
+  console.log('naming');
+  check('default credit text', svc.OVERLAY_DEFAULT_TEXT === 'Made With FrogPaper');
+  check('styled_text suffix', svc.overlayBaseName('pollinations_1.png', 'image/jpeg') === 'pollinations_1_styled_text.jpg');
+  check('png mime keeps png ext', svc.overlayBaseName('a.png', 'image/png') === 'a_styled_text.png');
+  check('no ext gets jpg', svc.overlayBaseName('weird', 'image/jpeg') === 'weird_styled_text.jpg');
+  check(
+    'first free name wins',
+    svc.uniqueOverlayName(['x_styled_text.jpg'], 'x.png', 'image/jpeg') === 'x_styled_text-2.jpg'
+  );
+  check(
+    'skips taken -2',
+    svc.uniqueOverlayName(['x_styled_text.jpg', 'x_styled_text-2.jpg'], 'x.png', 'image/jpeg') === 'x_styled_text-3.jpg'
+  );
+  check('no collision -> base name', svc.uniqueOverlayName([], 'x.png', 'image/jpeg') === 'x_styled_text.jpg');
+
+  console.log('request shaping');
+  const serverReq = svc.overlayRequest({ source: 'server', filename: 'a.png' });
+  check('server source sends filename only', serverReq && serverReq.filename === 'a.png' && !serverReq.localUri);
+  const localReq = svc.overlayRequest({ source: 'local', filename: 'b.jpg', localUri: 'file://b.jpg' });
+  check('local source sends uri + name', localReq && localReq.localUri === 'file://b.jpg' && localReq.fileName === 'b.jpg');
+  check('no source -> null', svc.overlayRequest({ source: 'local' }) === null);
+  check('six position choices', svc.OVERLAY_POSITIONS.length === 6);
+  check('default position is bottom-right', svc.OVERLAY_DEFAULT_POSITION === 'bottom-right');
+
+  console.log('orchestration');
+  apiCalls.length = 0;
+  savedImages.length = 0;
+  apiError = null;
+  const ok = await svc.applyTextOverlay({
+    source: 'server',
+    filename: 'gen_1.jpg',
+    text: '  Made   With\nFrogPaper  ',
+    position: 'bottom-left',
+    existingNames: ['gen_1.jpg', 'gen_1_styled_text.jpg'],
+    meta: { prompt: 'a frog', provider: 'pollinations' },
+  });
+  check('apply succeeds', ok.ok === true, JSON.stringify(ok));
+  check('api got cleaned text + position', apiCalls[0] && apiCalls[0].text === 'Made With FrogPaper' && apiCalls[0].position === 'bottom-left' && apiCalls[0].filename === 'gen_1.jpg');
+  check('saved with deduped styled name', savedImages[0] && savedImages[0].filename === 'gen_1_styled_text-2.jpg', savedImages[0] && savedImages[0].filename);
+  check('saved base64 bytes', savedImages[0] && savedImages[0].bytes === 'aGk=');
+  check('meta carried over + overlay noted', savedImages[0] && savedImages[0].meta.prompt === 'a frog' && savedImages[0].meta.overlayText === 'Made With FrogPaper' && savedImages[0].meta.source === 'phone');
+
+  apiCalls.length = 0;
+  savedImages.length = 0;
+  apiResponse = { image: { mime_type: 'image/png', data_base64: 'aGk=' } };
+  const png = await svc.applyTextOverlay({ source: 'local', filename: 'x.jpg', localUri: 'file://x.jpg', text: 'hi', existingNames: [] });
+  check('png output -> .png name', savedImages[0] && savedImages[0].filename === 'x_styled_text.png', savedImages[0] && savedImages[0].filename);
+  check('local request used uri', apiCalls[0] && apiCalls[0].localUri === 'file://x.jpg' && !apiCalls[0].filename);
+  apiResponse = { image: { mime_type: 'image/jpeg', data_base64: 'aGk=' } };
+
+  apiCalls.length = 0;
+  const empty = await svc.applyTextOverlay({ source: 'server', filename: 'a.png', text: '   ' });
+  check('blank text refused before any call', empty.ok === false && apiCalls.length === 0);
+
+  apiError = new Error('backend offline');
+  const failed = await svc.applyTextOverlay({ source: 'server', filename: 'a.png', text: 'hi' });
+  check('api failure -> readable message', failed.ok === false && /offline/.test(failed.message), failed.message);
+  apiError = null;
+
+  saveResult = { ok: false, message: 'no room' };
+  const unsaved = await svc.applyTextOverlay({ source: 'server', filename: 'a.png', text: 'hi' });
+  check('save failure surfaces its message', unsaved.ok === false && unsaved.message === 'no room');
+  saveResult = { ok: true, filename: 'x', uri: 'file://x', size: 1 };
+
+  console.log('wiring');
+  const apiSrc = fs.readFileSync(path.join(ROOT, 'src/services/api.js'), 'utf8');
+  check('api posts to /api/text', apiSrc.includes("/api/text"));
+  check('api sends filename for server images', apiSrc.includes('filename') && apiSrc.includes('JSON.stringify'));
+  const detailSrc = fs.readFileSync(path.join(ROOT, 'src/screens/DetailScreen.js'), 'utf8');
+  check('Detail imports the sheet', detailSrc.includes('TextOverlaySheet'));
+  check('Detail imports the service', detailSrc.includes('applyTextOverlay'));
+  check('Detail has an Add text button', detailSrc.includes('Add text'));
+  const gallerySrc = fs.readFileSync(path.join(ROOT, 'src/screens/GalleryScreen.js'), 'utf8');
+  check('gallery sheet offers Add text', gallerySrc.includes("runSheetAction('text')"));
+  check('gallery deep-links with openOverlay', gallerySrc.includes('openOverlay: true'));
+  const sheetSrc = fs.readFileSync(path.join(ROOT, 'src/components/TextOverlaySheet.js'), 'utf8');
+  check('sheet prefills the credit text', sheetSrc.includes('OVERLAY_DEFAULT_TEXT'));
+
+  console.log(`\n${passes} passed, ${failures} failed`);
+  process.exit(failures === 0 ? 0 : 1);
+}
+
+main().catch((error) => {
+  console.error('check crashed:', error);
+  process.exit(1);
+});

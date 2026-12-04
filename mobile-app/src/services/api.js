@@ -649,6 +649,57 @@ export const api = {
     });
     return parseResponse(response);
   },
+  // "Add text" overlay. Two shapes, matching the backend route:
+  //   - { filename }            -> JSON, for a server-gallery image this
+  //     install owns (the backend reads it straight out of storage).
+  //   - { localUri, fileName }  -> multipart upload, for a phone-gallery
+  //     image the server has never seen.
+  // Both return { image: { mime_type, width, height, data_base64 } }.
+  addText: async ({ filename, localUri, fileName, text, position }) => {
+    const base = getBaseUrl();
+    await accessKeyPreloadPromise;
+    await deviceIdPreloadPromise;
+    const headers = {};
+    if (accessKey) {
+      headers['X-Access-Key'] = accessKey;
+    }
+    if (deviceId) {
+      headers['X-Device-Id'] = deviceId;
+    }
+
+    if (filename && !localUri) {
+      return request('/api/text', {
+        method: 'POST',
+        body: JSON.stringify({
+          filename,
+          text,
+          ...(position ? { position } : {}),
+        }),
+      });
+    }
+
+    // eslint-disable-next-line global-require
+    const { fetch: expoFetch } = require('expo/fetch');
+    // eslint-disable-next-line global-require
+    const { File } = require('expo-file-system');
+    const form = new FormData();
+    if (Platform.OS === 'web') {
+      const blob = await (await fetch(localUri)).blob();
+      form.append('file', blob, fileName || 'wallpaper.jpg');
+    } else {
+      form.append('file', new File(localUri), fileName || 'wallpaper.jpg');
+    }
+    form.append('text', text);
+    if (position) {
+      form.append('position', position);
+    }
+    const response = await expoFetch(`${base}/api/text`, {
+      method: 'POST',
+      headers,
+      body: form,
+    });
+    return parseResponse(response);
+  },
   // <Image source={{ uri }}> and File.downloadFileAsync (save, set-as-wallpaper,
   // daily wallpaper) cannot send headers, so the backend also accepts the key
   // as ?key=... on /api/images/* only. With no key set the URL is unchanged.

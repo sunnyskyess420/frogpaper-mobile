@@ -1,0 +1,177 @@
+"""Text overlay rendering for the mobile app's "Add text" feature.
+
+Ported down from the desktop's ``style_transfer.add_text_overlay`` but kept
+deliberately small: the phone needs a legible caption on a wallpaper, not the
+desktop's full font/position/drag editor. Rendering lives here (Python +
+Pillow) rather than in React Native so the APK stays small and both gallery
+sources get identical output.
+
+The public entry point is :func:`render_text_overlay`, which takes raw image
+bytes plus a few parameters and returns the rendered bytes. It never touches
+the filesystem - the route decides where the source bytes come from.
+"""
+
+import io
+import logging
+
+log = logging.getLogger("frogpaper")
+
+# Position presets offered by the app. ``bottom-right`` is the default: a
+# small caption in the corner reads as a watermark instead of covering the
+# picture. ``center`` exists for the rare deliberate caption.
+POSITIONS = (
+    "top-left",
+    "top-right",
+    "bottom-left",
+    "bottom-center",
+    "bottom-right",
+    "center",
+)
+DEFAULT_POSITION = "bottom-right"
+
+MAX_TEXT_LENGTH = 120
+# Generous bounds: the app sends a pixel size, a hostile client could ask for
+# anything - clamp rather than trust.
+MIN_FONT_SIZE = 10
+MAX_FONT_SIZE = 160
+
+_PADDING_RATIO = 0.025  # edge padding as a fraction of the smaller side
+_MIN_PADDING = 12
+
+
+def _font(size):
+    """Best available Pillow font at ``size`` pixels.
+
+    ``load_default(size=...)`` ships an embedded font that scales, so this
+    works on the slim Render image where no system fonts exist. Older Pillow
+    versions lack the size argument - fall back to the plain default and to
+    any DejaVu font we can find before giving up entirely.
+    """
+    from PIL import ImageFont
+
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:
+        pass
+    except Exception:  # noqa: BLE001 - keep looking
+        pass
+    for name in ("DejaVuSans.ttf", "arial.ttf", "LiberationSans-Regular.ttf"):
+        try:
+            return ImageFont.truetype(name, size)
+        except Exception:  # noqa: BLE001
+            continue
+    try:
+        return ImageFont.load_default()
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _fit_font_size(draw, text, img_width, base_size):
+    """Shrink the font until the text fits inside the image width.
+
+    Long captions (the default "Made With FrogPaper" is short, but the field
+    is free text) must wrap the edge of the picture, not run off it.
+    """
+    font = _font(base_size)
+    if font is None:
+        return None, base_size
+    max_width = max(1, img_width - 2 * int(img_width * _PADDING_RATIO))
+    size = base_size
+    while size > MIN_FONT_SIZE:
+        box = draw.textbbox((0, 0), text, font=_font(size))
+        if (box[2] - box[0]) <= max_width:
+            return _font(size), size
+        size = max(MIN_FONT_SIZE, int(size * 0.85))
+    return _font(MIN_FONT_SIZE), MIN_FONT_SIZE
+
+
+def render_text_overlay(image_bytes, text, position=DEFAULT_POSITION, font_size=None):
+    """Draw ``text`` onto ``image_bytes`` and return the result.
+
+    Returns ``(data: bytes, mime_type: str, width: int, height: int)``.
+    JPEG is used for opaque sources (much smaller for photos); PNG only when
+    the source has an alpha channel worth keeping.
+
+    Raises ``ValueError`` for unusable input - callers map that to a 400.
+    """
+    from PIL import Image, ImageDraw
+
+    cleaned = " ".join(str(text or "").split())
+    if not cleaned:
+        raise ValueError("Text is empty.")
+    if len(cleaned) > MAX_TEXT_LENGTH:
+        raise ValueError(f"Text must be {MAX_TEXT_LENGTH} characters or fewer.")
+    if position not in POSITIONS:
+        raise ValueError(f"Unknown position '{position}'.")
+
+    try:
+        img = Image.open(io.BytesIO(image_bytes))
+        img.load()
+    except Exception as exc:  # noqa: BLE001 - Pillow raises many types
+        raise ValueError("That file is not a readable image.") from exc
+
+    had_alpha = img.mode in ("RGBA", "LA") or (
+        img.mode == "P" and "transparency" in img.info
+    )
+    if img.mode != "RGBA":
+        img = img.convert("RGBA")
+
+    width, height = img.size
+    draw = ImageDraw.Draw(img)
+
+    # Default size scales with the image so the same caption looks right on a
+    # thumbnail and on a 1440p wallpaper; an explicit font_size overrides it.
+    if font_size is None:
+        base_size = int(round(min(width, height) * 0.028))
+        base_size = max(18, min(48, base_size))
+    else:
+        try:
+            base_size = int(font_size)
+        except (TypeError, ValueError):
+            raise ValueError("font_size must be a number.")
+        base_size = max(MIN_FONT_SIZE, min(MAX_FONT_SIZE, base_size))
+
+    font, used_size = _fit_font_size(draw, cleaned, width, base_size)
+    if font is None:
+        raise ValueError("No usable font is available on this server.")
+
+    bbox = draw.textbbox((0, 0), cleaned, font=font)
+    text_w = bbox[2] - bbox[0]
+    text_h = bbox[3] - bbox[1]
+    pad = max(_MIN_PADDING, int(min(width, height) * _PADDING_RATIO))
+
+    if position == "top-left":
+        x, y = pad, pad
+    elif position == "top-right":
+        x, y = width - text_w - pad, pad
+    elif position == "bottom-left":
+        x, y = pad, height - text_h - pad
+    elif position == "bottom-center":
+        x, y = (width - text_w) // 2, height - text_h - pad
+    elif position == "center":
+        x, y = (width - text_w) // 2, (height - text_h) // 2
+    else:  # bottom-right (default)
+        x, y = width - text_w - pad, height - text_h - pad
+    x = max(0, min(x, max(0, width - text_w)))
+    y = max(0, min(y, max(0, height - text_h)))
+
+    # White fill with a dark outline: readable on light and dark wallpapers
+    # alike, which is the whole point of a watermark. stroke_width scales
+    # gently with the font so small text stays crisp.
+    outline = max(1, used_size // 14)
+    draw.text(
+        (x, y),
+        cleaned,
+        font=font,
+        fill=(255, 255, 255, 255),
+        stroke_width=outline,
+        stroke_fill=(0, 0, 0, 220),
+    )
+
+    out = io.BytesIO()
+    if had_alpha:
+        img.save(out, format="PNG")
+        return out.getvalue(), "image/png", width, height
+    rgb = img.convert("RGB")
+    rgb.save(out, format="JPEG", quality=92)
+    return out.getvalue(), "image/jpeg", width, height

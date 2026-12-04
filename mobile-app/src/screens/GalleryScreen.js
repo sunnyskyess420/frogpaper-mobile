@@ -624,6 +624,16 @@ export default function GalleryScreen() {
         openTagSheet([item.filename]);
         return;
       }
+      if (action === 'text') {
+        // The overlay sheet lives on Detail; deep-link straight into it.
+        navigation.navigate(
+          'Detail',
+          source === PHONE
+            ? { filename: item.filename, local: true, openOverlay: true }
+            : { filename: item.filename, openOverlay: true }
+        );
+        return;
+      }
       if (action === 'set') {
         const result = await setAsWallpaper(sourceUri(item));
         setNotice(
@@ -1310,6 +1320,9 @@ export default function GalleryScreen() {
             </Pressable>
             <Pressable style={styles.sheetRow} onPress={() => runSheetAction('tag')}>
               <Text style={styles.sheetRowText}>Tag this wallpaper</Text>
+            </Pressable>
+            <Pressable style={styles.sheetRow} onPress={() => runSheetAction('text')}>
+              <Text style={styles.sheetRowText}>Add text</Text>
             </Pressable>
             <Pressable style={styles.sheetRow} onPress={() => runSheetAction('save')}>
               <Text style={styles.sheetRowText}>Save to device</Text>

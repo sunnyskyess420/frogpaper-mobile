@@ -14,6 +14,7 @@ DELETE /api/gallery/<name> -> delete an image
 POST /api/gallery/upload  -> add your own image
 GET  /api/prompts/recent  -> distinct recently-used prompts
 GET  /api/images/<name>   -> serve one image file
+POST /api/text            -> draw text onto an image (upload or owned filename)
 
 Access key
 ----------
@@ -38,6 +39,7 @@ cd E:\\FROGPAPER\\FrogPaperMobile\\backend
 python app.py
 """
 
+import base64
 import hashlib
 import json
 import logging
@@ -66,6 +68,7 @@ from services.image_generation import (
     save_uploaded_image,
 )
 from services.storage import create_storage
+from services.text_overlay import render_text_overlay
 
 BASE_DIR = Path(__file__).resolve().parent
 # Default local gallery directory. FROGPAPER_IMAGES_DIR overrides it (that is
@@ -879,6 +882,83 @@ def gallery_upload():
         image["url"] = f"/api/images/{stored_name}"
     log.info("Uploaded %s", image["filename"])
     return jsonify({"success": True, "image": image}), 201
+
+
+@app.post("/api/text")
+def text_overlay():
+    """Render a text caption onto an image and return the result.
+
+    Two ways to supply the source image:
+      - multipart/form-data with an image in the 'file' field (the phone's
+        own gallery files are not on this server, so they arrive this way), or
+      - JSON ``{"filename": "..."}`` for an image this install already owns
+        on the server (same ownership rule as /api/images).
+
+    Either way the styled copy is NOT stored in the gallery - it is returned
+    as base64 in the JSON body and the app keeps it on the phone. That keeps
+    this endpoint cheap and leaves no orphaned server-side copies.
+    """
+    is_json = request.is_json
+    data = request.get_json(silent=True) if is_json else None
+    if data is None:
+        data = request.form.to_dict() if request.form else {}
+
+    text = str(data.get("text", "")).strip()
+    position = str(data.get("position") or "bottom-right").strip()
+    raw_size = data.get("font_size")
+    font_size = None
+    if raw_size not in (None, ""):
+        try:
+            font_size = int(raw_size)
+        except (TypeError, ValueError):
+            return _error_response("font_size must be a number.", 400)
+
+    image_bytes = None
+    if is_json and data.get("filename"):
+        # Server-side source: only the install that owns the image may restyle
+        # it - same rule as serving and deleting.
+        name = Path(str(data["filename"])).name
+        device_id = _request_device_id()
+        if not _owns_image(name, device_id):
+            return _error_response("Image not found.", 404)
+        try:
+            image_bytes = IMAGE_STORAGE.read_image(name)
+        except FileNotFoundError:
+            return _error_response("Image not found.", 404)
+        except Exception as exc:  # noqa: BLE001 - storage backends raise various types
+            log.error("Could not read %s for text overlay: %s", name, exc)
+            return _error_response("Could not read the image.", 500)
+    else:
+        file = request.files.get("file")
+        if file is None or not file.filename:
+            return _error_response(
+                "Send the image as multipart 'file' or JSON {\"filename\": ...}.", 400
+            )
+        image_bytes = file.read()
+        if not image_bytes:
+            return _error_response("The uploaded file is empty.", 400)
+
+    try:
+        rendered, mime_type, width, height = render_text_overlay(
+            image_bytes, text, position=position, font_size=font_size
+        )
+    except ValueError as exc:
+        return _error_response(str(exc), 400)
+    except Exception as exc:  # noqa: BLE001
+        log.error("Text overlay failed: %s", exc)
+        return _error_response("Could not draw the text on that image.", 500)
+
+    return jsonify(
+        {
+            "success": True,
+            "image": {
+                "mime_type": mime_type,
+                "width": width,
+                "height": height,
+                "data_base64": base64.b64encode(rendered).decode("ascii"),
+            },
+        }
+    )
 
 
 @app.get("/api/prompts/recent")

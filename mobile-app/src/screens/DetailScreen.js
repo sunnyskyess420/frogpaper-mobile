@@ -29,6 +29,8 @@ import { deleteLocalImage, listLocalImages } from '../services/localGallery';
 import { isImageFavorite, toggleImageFavorite } from '../services/imageFavorites';
 import WallpaperImage from '../components/WallpaperImage';
 import ProviderFallbackNotice from '../components/ProviderFallbackNotice';
+import TextOverlaySheet from '../components/TextOverlaySheet';
+import { applyTextOverlay } from '../services/textOverlay';
 import { providerFromFilename, providerLabel } from '../services/providerInfo';
 import { capabilities, setAsWallpaper } from '../services/deviceMedia';
 import { saveWallpaper } from '../services/saveTarget';
@@ -171,6 +173,12 @@ export default function DetailScreen() {
   // paints. Both follow a swipe to a neighbour / a re-open.
   const [favorite, setFavorite] = useState(false);
   const [wallpaperTarget, setWallpaperTarget] = useState('home');
+  // The "Add text" sheet and its in-flight render.
+  const [textSheetOpen, setTextSheetOpen] = useState(false);
+  const [textBusy, setTextBusy] = useState(false);
+  // The gallery long-press sheet can deep-link straight into the overlay
+  // sheet; consumed once so a re-render never re-opens it.
+  const overlayParamSeen = useRef(false);
 
   // --- Full-screen zoom viewer (Modal) ----------------------------------------
   // Animated values are native-driven, so panning never jitters.
@@ -467,6 +475,15 @@ export default function DetailScreen() {
     setNotice(null);
   }, [route.params?.generationNonce]);
 
+  // ?openOverlay=true (from the gallery long-press sheet) opens the text
+  // sheet once, as soon as there is an image to work on.
+  useEffect(() => {
+    if (route.params?.openOverlay === true && !overlayParamSeen.current) {
+      overlayParamSeen.current = true;
+      setTextSheetOpen(true);
+    }
+  }, [route.params?.openOverlay]);
+
   // Read this image's star whenever the visible picture changes (including a
   // swipe to a neighbour), and expose the toggle.
   useEffect(() => {
@@ -543,6 +560,37 @@ export default function DetailScreen() {
       setNotice({ kind: 'error', text: err.message || 'Could not set the wallpaper.' });
     } finally {
       setWallpaperBusy(false);
+    }
+  };
+
+  // "Add text": the backend draws the caption onto a copy and the styled
+  // file lands in the phone gallery (source 'phone', *_styled_text name so it
+  // files under the Styled bucket). The original is never touched.
+  const doApplyText = async (text, position) => {
+    if (textBusy || !detail) {
+      return;
+    }
+    setTextBusy(true);
+    setNotice(null);
+    try {
+      const result = await applyTextOverlay({
+        source: isLocal ? 'local' : 'server',
+        filename,
+        localUri,
+        text,
+        position,
+        existingNames: filenames,
+        meta: localEntry ? localEntry.meta : null,
+      });
+      setTextSheetOpen(false);
+      setNotice({ kind: result.ok ? 'ok' : 'error', text: result.message });
+      // A styled copy of a phone-gallery image joins the store; rescan so it
+      // appears with a real descriptor (uri included) in the swipe list.
+      if (result.ok && result.filename && isLocal) {
+        setReloadKey((key) => key + 1);
+      }
+    } finally {
+      setTextBusy(false);
     }
   };
 
@@ -827,6 +875,14 @@ export default function DetailScreen() {
             <Text style={styles.shareButtonText}>Share</Text>
           </Pressable>
 
+          <Pressable
+            style={styles.shareButton}
+            onPress={() => setTextSheetOpen(true)}
+            disabled={textBusy}
+          >
+            <Text style={styles.shareButtonText}>Add text</Text>
+          </Pressable>
+
           {/* Only offered for an image the owner just generated AND that has a
               stored prompt: without one there is nothing to re-run, so the
               button is hidden rather than offered and then refused. */}
@@ -871,6 +927,13 @@ export default function DetailScreen() {
           )}
         </>
       )}
+
+      <TextOverlaySheet
+        visible={textSheetOpen}
+        busy={textBusy}
+        onApply={doApplyText}
+        onClose={() => setTextSheetOpen(false)}
+      />
 
       <Modal
         visible={viewerVisible}

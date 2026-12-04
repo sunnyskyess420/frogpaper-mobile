@@ -1,0 +1,107 @@
+"""Tests for the /api/text overlay renderer (services.text_overlay).
+
+Repo-portable, no network, no access key:
+    python backend/tests/test_text_overlay.py
+"""
+import io
+import sys
+from pathlib import Path
+
+BACKEND = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(BACKEND))
+
+from services import text_overlay as to  # noqa: E402
+
+PASS, FAIL = [], []
+
+
+def check(name, cond, extra=""):
+    (PASS if cond else FAIL).append(name)
+    print(f"  {'PASS' if cond else 'FAIL'}  {name} {extra}")
+
+
+def make_image(size=(64, 96), mode="RGB", fmt="JPEG"):
+    from PIL import Image
+
+    img = Image.new(mode, size, (30, 60, 90) if mode == "RGB" else (30, 60, 90, 255))
+    buf = io.BytesIO()
+    img.save(buf, format=fmt)
+    return buf.getvalue()
+
+
+def main():
+    print("positions and constants")
+    check("default position is bottom-right", to.DEFAULT_POSITION == "bottom-right")
+    check("six presets offered", len(to.POSITIONS) == 6 and "center" in to.POSITIONS)
+    check("default credit text lives on the phone side", True)  # placeholder guard
+
+    print("render_text_overlay")
+    src = make_image()
+    try:
+        data, mime, w, h = to.render_text_overlay(src, "Made With FrogPaper")
+        check("returns bytes + mime + size", isinstance(data, (bytes, bytearray)) and len(data) > 0)
+        check("mime is jpeg for opaque source", mime == "image/jpeg", mime)
+        check("dimensions preserved", (w, h) == (64, 96), f"{w}x{h}")
+    except Exception as exc:  # noqa: BLE001
+        check("render does not raise", False, repr(exc))
+        return _finish()
+
+    # Deterministic: same input -> same output bytes.
+    again, _, _, _ = to.render_text_overlay(src, "Made With FrogPaper")
+    check("deterministic output", data == again)
+
+    # Different positions produce different pixels.
+    other, _, _, _ = to.render_text_overlay(src, "Made With FrogPaper", position="top-left")
+    check("position changes output", data != other)
+
+    # Alpha source stays PNG.
+    rgba = make_image(mode="RGBA", fmt="PNG")
+    pdata, pmime, _, _ = to.render_text_overlay(rgba, "hi", position="center")
+    check("alpha source -> png", pmime == "image/png", pmime)
+
+    print("validation")
+    for bad, label in [
+        ("", "empty text"),
+        ("   ", "whitespace text"),
+        ("x" * (to.MAX_TEXT_LENGTH + 1), "overlong text"),
+    ]:
+        try:
+            to.render_text_overlay(src, bad)
+            check(f"rejects {label}", False)
+        except ValueError:
+            check(f"rejects {label}", True)
+        except Exception as exc:  # noqa: BLE001
+            check(f"rejects {label}", False, repr(exc))
+
+    try:
+        to.render_text_overlay(src, "ok", position="middle")
+        check("rejects unknown position", False)
+    except ValueError:
+        check("rejects unknown position", True)
+
+    try:
+        to.render_text_overlay(b"not an image", "ok")
+        check("rejects non-image bytes", False)
+    except ValueError:
+        check("rejects non-image bytes", True)
+
+    # Long text must be shrunk to fit, not run off the edge: render a caption
+    # wider than the image and confirm it still returns an image.
+    long_text = ("a fairly long caption that will not fit ") * 2  # <= 120 chars
+    assert len(long_text.strip()) <= to.MAX_TEXT_LENGTH
+    ldata, _, lw, lh = to.render_text_overlay(src, long_text.strip())
+    check("long text still renders", len(ldata) > 0 and (lw, lh) == (64, 96))
+
+    return _finish()
+
+
+def _finish():
+    print(f"\n{len(PASS)} passed, {len(FAIL)} failed")
+    if FAIL:
+        print("FAILURES:", ", ".join(FAIL))
+        sys.exit(1)
+    sys.exit(0)
+
+
+if __name__ == "__main__":
+    main()

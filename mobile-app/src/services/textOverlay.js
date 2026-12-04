@@ -1,0 +1,145 @@
+// "Add text" overlay - sends one wallpaper to the backend's /api/text
+// endpoint, which draws the caption with Pillow and returns the rendered
+// image. The result is saved into the phone's own gallery (never the server
+// gallery) under a "*_styled_text" name so it lands in the Styled bucket,
+// matching the desktop's styled-output convention.
+//
+// The sheet itself is components/TextOverlaySheet.js; this module holds the
+// pure helpers (naming, position list, request shaping) plus the orchestration
+// so the check script can drive it without a device.
+import api from './api';
+import { saveLocalImage, SOURCE_PHONE } from './localGallery';
+import { recordError } from './errorLog';
+
+export const OVERLAY_DEFAULT_TEXT = 'Made With FrogPaper';
+export const OVERLAY_MAX_TEXT = 120;
+
+export const OVERLAY_POSITIONS = [
+  { id: 'bottom-right', label: 'Bottom right' },
+  { id: 'bottom-center', label: 'Bottom centre' },
+  { id: 'bottom-left', label: 'Bottom left' },
+  { id: 'top-right', label: 'Top right' },
+  { id: 'top-left', label: 'Top left' },
+  { id: 'center', label: 'Centre' },
+];
+
+export const OVERLAY_DEFAULT_POSITION = 'bottom-right';
+
+// Filename for the styled copy: "<stem>_styled_text<ext>". The "_styled" tag
+// is what galleryFilters.bucketOf() keys on, so the copy files itself under
+// Styled without any extra bookkeeping.
+export function overlayBaseName(filename, mimeType) {
+  const name = String(filename || 'wallpaper');
+  const dot = name.lastIndexOf('.');
+  const stem = dot > 0 ? name.slice(0, dot) : name;
+  const ext = mimeType === 'image/png' ? '.png' : '.jpg';
+  return `${stem}_styled_text${ext}`;
+}
+
+// First free name from a candidate list - mirrors the import path's
+// name-1/name-2 dedupe so two overlays of the same picture never collide.
+export function uniqueOverlayName(existingNames, filename, mimeType) {
+  const wanted = overlayBaseName(filename, mimeType);
+  const taken = new Set((existingNames || []).map((n) => String(n)));
+  if (!taken.has(wanted)) {
+    return wanted;
+  }
+  const dot = wanted.lastIndexOf('.');
+  const stem = dot > 0 ? wanted.slice(0, dot) : wanted;
+  const ext = dot > 0 ? wanted.slice(dot) : '';
+  let counter = 2;
+  let candidate = `${stem}-${counter}${ext}`;
+  while (taken.has(candidate)) {
+    counter += 1;
+    candidate = `${stem}-${counter}${ext}`;
+  }
+  return candidate;
+}
+
+// Shape the api.addText call for whichever source the image lives in:
+//   - server gallery image  -> { filename } JSON (backend checks ownership)
+//   - phone gallery image   -> multipart upload of the local file
+// Returns the argument object api.addText expects, or null when there is no
+// usable source.
+export function overlayRequest({ source, filename, localUri }) {
+  if (source === 'server') {
+    if (!filename) {
+      return null;
+    }
+    return { filename };
+  }
+  if (!localUri) {
+    return null;
+  }
+  return { localUri, fileName: filename || 'wallpaper.jpg' };
+}
+
+// Full flow: render on the backend, save the result on the phone.
+// `meta` is the source image's sidecar info (prompt/seed/provider) carried
+// over so the styled copy keeps its provenance in search and Detail.
+export async function applyTextOverlay({
+  source,
+  filename,
+  localUri,
+  text,
+  position = OVERLAY_DEFAULT_POSITION,
+  existingNames = [],
+  meta = null,
+}) {
+  const cleaned = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!cleaned) {
+    return { ok: false, message: 'Type the text to draw first.' };
+  }
+  const request = overlayRequest({ source, filename, localUri });
+  if (!request) {
+    return { ok: false, message: 'There is no image to work on.' };
+  }
+  try {
+    const response = await api.addText({
+      ...request,
+      text: cleaned,
+      position,
+    });
+    const image = response && response.image;
+    const data = image && image.data_base64;
+    if (!data) {
+      return { ok: false, message: 'The server returned no image.' };
+    }
+    // We do not know the final name until the mime type arrives, because a
+    // PNG source stays PNG while a photo becomes JPEG.
+    const mime = image.mime_type || 'image/jpeg';
+    const name = uniqueOverlayName(existingNames, filename, mime);
+    const carried = meta && typeof meta === 'object' ? { ...meta } : {};
+    carried.overlayText = cleaned;
+    const saved = await saveLocalImage({
+      bytes: data,
+      filename: name,
+      meta: { ...carried, source: SOURCE_PHONE },
+    });
+    if (!saved || !saved.ok) {
+      return {
+        ok: false,
+        message: (saved && saved.message) || 'Could not keep the styled copy on this phone.',
+      };
+    }
+    return { ok: true, filename: saved.filename, message: `Saved as ${saved.filename}.` };
+  } catch (err) {
+    recordError(err, 'text overlay');
+    return {
+      ok: false,
+      message:
+        (err && err.message) || 'Could not add the text. Check the connection and try again.',
+    };
+  }
+}
+
+export default {
+  OVERLAY_DEFAULT_TEXT,
+  OVERLAY_MAX_TEXT,
+  OVERLAY_POSITIONS,
+  OVERLAY_DEFAULT_POSITION,
+  overlayBaseName,
+  uniqueOverlayName,
+  overlayRequest,
+  applyTextOverlay,
+};
