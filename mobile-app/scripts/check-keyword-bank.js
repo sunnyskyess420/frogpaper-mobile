@@ -69,7 +69,7 @@ function main() {
   console.log('keyword bank');
 
   // 1. the data
-  const listKeys = ['subjects', 'styles', 'mood', 'colors', 'lighting', 'atmosphere', 'composition', 'prompt_boosters', 'avoid'];
+  const listKeys = ['subjects', 'styles', 'mood', 'colors', 'lighting', 'atmosphere', 'composition', 'prompt_boosters', 'avoid', 'settings'];
   listKeys.forEach((key) => {
     const value = BANK[key];
     check(`${key} is a non-empty list`, Array.isArray(value) && value.length > 0, `${Array.isArray(value) ? value.length : typeof value}`);
@@ -88,19 +88,20 @@ function main() {
   check('moods keep the app words first', kb.MOOD_OPTIONS[0] === options.MOODS[0], kb.MOOD_OPTIONS[0]);
   check('atmospheres keep the app words first', kb.ATMOSPHERE_OPTIONS[0] === options.ATMOSPHERES[0], kb.ATMOSPHERE_OPTIONS[0]);
   check('lighting keeps the app words first', kb.LIGHTING_OPTIONS[0] === options.LIGHTING[0], kb.LIGHTING_OPTIONS[0]);
+  check('settings keep the app suggestions first', kb.SETTING_OPTIONS[0] === options.SETTING_SUGGESTIONS[0], kb.SETTING_OPTIONS[0]);
 
   const appWordsSurvive = options.SUBJECTS.every((word) => lower(kb.SUBJECT_OPTIONS).includes(word.toLowerCase()));
   check('every app subject survives the merge', appWordsSurvive);
   check('the app order is preserved', lower(kb.SUBJECT_OPTIONS).slice(0, options.SUBJECTS.length).join('|') === lower(options.SUBJECTS).join('|'));
 
   // 3. no repeats after merging
-  ['SUBJECT_OPTIONS', 'STYLE_OPTIONS', 'MOOD_OPTIONS', 'ATMOSPHERE_OPTIONS', 'LIGHTING_OPTIONS'].forEach((name) => {
+  ['SUBJECT_OPTIONS', 'STYLE_OPTIONS', 'MOOD_OPTIONS', 'ATMOSPHERE_OPTIONS', 'LIGHTING_OPTIONS', 'SETTING_OPTIONS'].forEach((name) => {
     const list = kb[name];
     check(`${name} has no repeats`, lower(list).length === new Set(lower(list)).size, `${list.length} entries`);
   });
 
   // 4. the cap
-  ['SUBJECT_OPTIONS', 'STYLE_OPTIONS', 'MOOD_OPTIONS', 'ATMOSPHERE_OPTIONS', 'LIGHTING_OPTIONS'].forEach((name) => {
+  ['SUBJECT_OPTIONS', 'STYLE_OPTIONS', 'MOOD_OPTIONS', 'ATMOSPHERE_OPTIONS', 'LIGHTING_OPTIONS', 'SETTING_OPTIONS'].forEach((name) => {
     check(`${name} stays within the cap`, kb[name].length <= kb.MAX_OPTIONS, `${kb[name].length}`);
   });
   const long = kb.mergeOptions(['a', 'b'], Array.from({ length: 100 }, (_, i) => `word ${i}`), 10);
@@ -112,6 +113,7 @@ function main() {
   check('moods gained words', kb.MOOD_OPTIONS.length > options.MOODS.length, `${options.MOODS.length} -> ${kb.MOOD_OPTIONS.length}`);
   check('atmospheres gained words', kb.ATMOSPHERE_OPTIONS.length > options.ATMOSPHERES.length, `${options.ATMOSPHERES.length} -> ${kb.ATMOSPHERE_OPTIONS.length}`);
   check('lighting gained words', kb.LIGHTING_OPTIONS.length > options.LIGHTING.length, `${options.LIGHTING.length} -> ${kb.LIGHTING_OPTIONS.length}`);
+  check('settings gained words', kb.SETTING_OPTIONS.length > options.SETTING_SUGGESTIONS.length, `${options.SETTING_SUGGESTIONS.length} -> ${kb.SETTING_OPTIONS.length}`);
   check('a bank-only subject is offered', lower(kb.SUBJECT_OPTIONS).includes('glowing frog'), lower(kb.SUBJECT_OPTIONS).slice(-5).join(' | '));
   check('colours are carried over', kb.COLOR_OPTIONS.length > 0, `${kb.COLOR_OPTIONS.length}`);
   check('composition notes are carried over', kb.COMPOSITION_OPTIONS.length > 0, `${kb.COMPOSITION_OPTIONS.length}`);
@@ -148,6 +150,7 @@ function main() {
     kb.MOOD_OPTIONS.includes(draw.mood),
     kb.ATMOSPHERE_OPTIONS.includes(draw.atmosphere),
     kb.LIGHTING_OPTIONS.includes(draw.lighting),
+    kb.SETTING_OPTIONS.includes(draw.setting),
   ].every(Boolean), JSON.stringify(draw));
   check('randomise fills every row', Object.keys(draw).sort().join(',') === 'atmosphere,color,lighting,mode,mood,setting,style,subject', Object.keys(draw).sort().join(','));
 

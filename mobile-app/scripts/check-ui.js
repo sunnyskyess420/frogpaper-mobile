@@ -20,7 +20,8 @@
  * What it proves:
  *   1. Every option row opens a sheet that lists its whole option set, marks the
  *      current pick, clears back to "Any" and lands the value in the preview.
- *   2. The Setting row edits inline (chips + typing) instead of opening a sheet.
+ *   2. Every row - Setting included - opens the same sheet: the full option
+ *      list (bank-enriched), the typed-value field and the clear entry.
  *   3. A typed value that is not in the list can be used for any row, is trimmed,
  *      and comes back in the sheet when reopened.
  *   4. Long lists get a filter field; filtering narrows the options and an
@@ -124,6 +125,24 @@ const mocks = {
       },
       getAllKeys: async () => [...storage.keys()],
     },
+  },
+  // Recipe import/export touches native pickers/sharing; the UI test only
+  // needs them to exist so the screen module loads.
+  'expo-document-picker': {
+    getDocumentAsync: async () => ({ canceled: true, assets: null }),
+  },
+  'expo-clipboard': {
+    setStringAsync: async () => {},
+    getStringAsync: async () => '',
+  },
+  'expo-sharing': {
+    isAvailableAsync: async () => false,
+    shareAsync: async () => {},
+  },
+  'expo-file-system/legacy': {
+    cacheDirectory: 'file:///cache/',
+    writeAsStringAsync: async () => {},
+    readAsStringAsync: async () => '',
   },
 };
 
@@ -259,6 +278,7 @@ async function run() {
   const ROWS = [
     ['Mode', promptOptions.MODES],
     ['Subject', keywordBank.SUBJECT_OPTIONS],
+    ['Setting', keywordBank.SETTING_OPTIONS],
     ['Style', keywordBank.STYLE_OPTIONS],
     ['Lighting', keywordBank.LIGHTING_OPTIONS],
     ['Colour', keywordBank.COLOR_OPTIONS],
@@ -306,18 +326,15 @@ async function run() {
   }
 
   console.log('\nSetting row');
-  const settingRow = row(renderer, 'Setting');
-  check('Setting: starts as "None"', textOf(settingRow).trim() === 'SettingNone▸', textOf(settingRow).trim());
-  await tap(settingRow);
-  check('Setting: opens an inline field', all(renderer, 'TextInput').length === 1);
-  check('Setting: chevron points down', textOf(row(renderer, 'Setting')).includes('▾'));
-  await tap(pressableWithText(renderer.root, 'misty forest'));
-  check('Setting: a chip fills the row', textOf(row(renderer, 'Setting')).includes('misty forest'));
-  await type(all(renderer, 'TextInput')[0], 'under the sea');
-  check('Setting: typing fills the row', textOf(row(renderer, 'Setting')).includes('under the sea'));
+  // The Setting row used to edit inline; it now opens the same sheet as every
+  // other row, backed by the desktop's settings bank. The loop above already
+  // proved the generic pick/clear/recents path on it, so this pins the bank.
   await tap(row(renderer, 'Setting'));
-  check('Setting: closes on a second tap', all(renderer, 'TextInput').length === 0);
-  check('Setting: keeps the typed value', textOf(row(renderer, 'Setting')).includes('under the sea'));
+  const settingSheet = modal(renderer);
+  check('Setting: sheet lists the desktop bank', textOf(settingSheet).includes("alchemist's tower at midnight"));
+  check('Setting: the long list gets a filter field', all(settingSheet, 'TextInput').length === 2);
+  await tap(pressableWithText(settingSheet, 'Clear this choice'));
+  check('Setting: clearing restores "Any"', textOf(row(renderer, 'Setting')).trim() === 'SettingAny▸');
 
   console.log('\nTyped values and filtering');
   await tap(row(renderer, 'Mode'));
@@ -352,7 +369,7 @@ async function run() {
   console.log('\nClear all and remembering');
   await tap(pressableStartingWith(renderer.root, '🎲 Randomise'));
   const filled = ROWS.filter(([label]) => !textOf(row(renderer, label)).includes('Any'));
-  check('Randomise: fills every row', filled.length === 7, `filled ${filled.length}`);
+  check('Randomise: fills every row', filled.length === 8, `filled ${filled.length}`);
 
   await tap(pressableWithText(renderer.root, 'Clear all'));
   check('Clear all: empties every row', ROWS.every(([label]) => textOf(row(renderer, label)).includes('Any')));
@@ -424,7 +441,8 @@ async function run() {
     return list.filter(Boolean).map((entry) => entry.backgroundColor).find(Boolean);
   };
 
-  check('Theme: starts on the default palette', rowBackground() === '#1D1329', rowBackground());
+  const defaultCard = theme.themeById(theme.DEFAULT_THEME).palette.card;
+  check('Theme: starts on the default palette', rowBackground() === defaultCard, rowBackground());
 
   await tap(all(renderer, 'Pressable').find((node) => node.props.testID === 'to-ocean'));
   check('Theme: switching repaints the screen', rowBackground() === '#0D2534', rowBackground());
@@ -436,7 +454,7 @@ async function run() {
   );
 
   await tap(all(renderer, 'Pressable').find((node) => node.props.testID === 'to-unknown'));
-  check('Theme: an unknown id falls back instead of breaking', rowBackground() === '#1D1329', rowBackground());
+  check('Theme: an unknown id falls back instead of breaking', rowBackground() === defaultCard, rowBackground());
 
   console.log(`\n${passes} passed, ${failures} failed`);
   process.exit(failures ? 1 : 0);

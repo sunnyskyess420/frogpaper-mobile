@@ -15,7 +15,8 @@
  *      idempotent, and survive missing or malformed legacy values.
  *   2. The frequency gate: 'off' never acts, 'open' acts on every launch,
  *      'daily' acts once per calendar day and again the next day, and
- *      changeNow() acts regardless of the frequency.
+ *      changeNow() acts regardless of the frequency. The removed 'every'
+ *      cadence migrates stored prefs to 'daily' and rejects new picks.
  *   3. Source routing: 'gallery' and 'favorites' both set an existing image
  *      (favourites draws from the starred pool, falling back to the whole
  *      gallery when nothing is starred); only 'surprise' generates.
@@ -827,6 +828,38 @@ async function checkRetryAndHistory() {
   deviceState.fail = false;
 }
 
+// --- 7: the removed 'every' cadence ------------------------------------------
+// The timed interval was dropped (Android only runs it while the app is in
+// the foreground, which defeated the point). A stored 'every' preference
+// must not strand the owner: it migrates to 'daily', and setFrequency
+// refuses to write it back.
+async function checkRemovedCadence() {
+  console.log('\nRemoved every-N-minutes cadence');
+  const R = rotation.ROTATION_KEY;
+
+  storage.clear();
+  storage.set(R, JSON.stringify({ frequency: 'every', source: 'gallery', interval: 30 }));
+  const migrated = await rotation.loadRotation();
+  check(
+    "a stored 'every' preference migrates to 'daily'",
+    migrated.frequency === 'daily' && migrated.source === 'gallery',
+    JSON.stringify(migrated)
+  );
+
+  const refused = await rotation.setFrequency('every');
+  check(
+    "setFrequency refuses 'every' and keeps the current cadence",
+    refused.frequency === 'daily',
+    JSON.stringify(refused)
+  );
+  const reloaded = await rotation.loadRotation();
+  check(
+    'the refusal survives a reload',
+    reloaded.frequency === 'daily',
+    JSON.stringify(reloaded)
+  );
+}
+
 (async () => {
   try {
     await checkMigration();
@@ -835,6 +868,7 @@ async function checkRetryAndHistory() {
     await checkSavedEngine();
     await checkErrors();
     await checkRetryAndHistory();
+    await checkRemovedCadence();
   } catch (err) {
     failures += 1;
     console.log(`${FAIL} unexpected error: ${err && err.stack ? err.stack : err}`);

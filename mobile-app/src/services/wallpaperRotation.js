@@ -12,6 +12,10 @@
 //   frequency: 'off'    nothing ever happens automatically,
 //              'open'   change once on every app launch,
 //              'daily'  change once on the first launch of each calendar day.
+//                       (A timed 'every N minutes' cadence existed briefly;
+//                       it was removed because Android only lets it run while
+//                       the app is in the foreground, which defeated the
+//                       point. Stored 'every' prefs migrate to 'daily'.)
 //   source:    'surprise'  generate a brand-new wallpaper from the surprise ideas,
 //              'favorites' set a random picture you starred with the ★ button,
 //              'gallery'   set a random image already in the gallery.
@@ -34,6 +38,7 @@ import {
   runDailyWallpaper,
 } from './dailyWallpaper';
 import { readLastChange, writeLastChange } from './rotationHistory';
+import { loadGalleryPrefs } from './galleryPrefs';
 
 export { LAST_CHANGE_KEY } from './rotationHistory';
 
@@ -47,20 +52,24 @@ export const LEGACY_SHUFFLE_KEY = '@frogpaper_shuffle_on_open';
 
 export const FREQUENCIES = ['off', 'open', 'daily'];
 export const SOURCES = ['surprise', 'favorites', 'gallery'];
+
 export const DEFAULT_ROTATION = { frequency: 'off', source: 'surprise' };
 
 // Accepts anything and returns a valid preference or null. A stored value is
 // only trusted when the frequency is one we know; a broken source degrades to
-// 'surprise' rather than rejecting the whole record.
+// 'surprise' rather than rejecting the whole record. The removed 'every'
+// cadence migrates to 'daily': the owner asked for automatic changes, and
+// once-a-day-on-open is the honest version of that which actually runs.
 function normalize(candidate) {
   if (!candidate || typeof candidate !== 'object') {
     return null;
   }
-  if (!FREQUENCIES.includes(candidate.frequency)) {
+  const frequency = candidate.frequency === 'every' ? 'daily' : candidate.frequency;
+  if (!FREQUENCIES.includes(frequency)) {
     return null;
   }
   return {
-    frequency: candidate.frequency,
+    frequency,
     source: SOURCES.includes(candidate.source) ? candidate.source : 'surprise',
   };
 }
@@ -166,9 +175,15 @@ export async function savedFavoriteCount() {
 async function performSource(source) {
   try {
     // Both 'gallery' and 'favorites' set an existing picture; favourites only
-    // draws from the starred ones. Neither generates anything.
+    // draws from the starred ones. Neither generates anything. The gallery's
+    // persisted tag pill scopes the pick too: while a tag filter is active,
+    // an automatic change only ever chooses from those pictures.
     if (source === 'gallery' || source === 'favorites') {
-      const result = await shuffleWallpaperOnce({ favoritesOnly: source === 'favorites' });
+      const prefs = await loadGalleryPrefs().catch(() => null);
+      const result = await shuffleWallpaperOnce({
+        favoritesOnly: source === 'favorites',
+        onlyTag: prefs && prefs.tag ? prefs.tag : null,
+      });
       const ok = !!(result && result.ok);
       return {
         ok,

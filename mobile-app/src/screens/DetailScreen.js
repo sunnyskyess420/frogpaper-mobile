@@ -175,6 +175,7 @@ export default function DetailScreen() {
   // --- Full-screen zoom viewer (Modal) ----------------------------------------
   // Animated values are native-driven, so panning never jitters.
   const [viewerVisible, setViewerVisible] = useState(false);
+
   const scaleAv = useRef(new Animated.Value(1)).current;
   const transX = useRef(new Animated.Value(0)).current;
   const transY = useRef(new Animated.Value(0)).current;

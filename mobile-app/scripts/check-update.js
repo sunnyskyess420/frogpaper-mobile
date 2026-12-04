@@ -63,7 +63,11 @@ global.fetch = async (url, options) => {
   return {
     ok: true,
     status: 200,
-    json: async () => ({ tag_name: global.__tag, html_url: 'https://example.test/release' }),
+    json: async () => ({
+      tag_name: global.__tag,
+      html_url: 'https://example.test/release',
+      assets: global.__assets || [],
+    }),
   };
 };
 
@@ -102,10 +106,20 @@ async function main() {
 
   global.__mode = 'release';
   global.__tag = 'v1.9.58';
+  global.__assets = [
+    { name: 'frogpaper-1.9.58.apk', browser_download_url: 'https://example.test/app.apk', size: 12345678 },
+    { name: 'notes.txt', browser_download_url: 'https://example.test/notes.txt', size: 100 },
+  ];
   let result = await update.checkForUpdate();
   check('a newer release is reported', result.state === 'update', JSON.stringify(result));
   check('it names both versions', result.current === '1.9.57' && result.latest === '1.9.58', JSON.stringify(result));
   check('it offers the release page', typeof result.url === 'string' && result.url.includes('release'), String(result.url));
+  check('it carries the APK asset for in-app install', result.apkUrl === 'https://example.test/app.apk' && result.apkSize === 12345678, JSON.stringify({ apkUrl: result.apkUrl, apkSize: result.apkSize }));
+
+  global.__assets = [{ name: 'notes.txt', browser_download_url: 'https://example.test/notes.txt' }];
+  result = await update.checkForUpdate();
+  check('a release with no APK falls back to the page', result.state === 'update' && result.apkUrl === null, JSON.stringify(result));
+  global.__assets = [];
 
   global.__tag = 'v1.9.57';
   result = await update.checkForUpdate();
@@ -206,6 +220,28 @@ async function main() {
   check('null record never prompts', update.shouldPromptUpdate(null, null) === false);
   check('undefined record never prompts', update.shouldPromptUpdate(undefined, null) === false);
   check('a non-object record never prompts', update.shouldPromptUpdate('update', null) === false);
+
+  // ---- apkAssetFromRelease (pure asset picker) ----------------------------
+  console.log('\napkAssetFromRelease');
+  const pick = update.apkAssetFromRelease;
+  check('picks the .apk asset', pick({ assets: [{ name: 'a.apk', browser_download_url: 'https://x/a.apk', size: 5 }] }).url === 'https://x/a.apk');
+  check('matches on the URL even without a name', pick({ assets: [{ browser_download_url: 'https://x/download.php?file=app.APK' }] }).url === 'https://x/download.php?file=app.APK');
+  check('skips non-apk assets', pick({ assets: [{ name: 'notes.txt', browser_download_url: 'https://x/n.txt' }] }) === null);
+  check('empty or malformed releases give null', pick(null) === null && pick({}) === null && pick({ assets: 'nope' }) === null);
+  check('size is carried through when present', pick({ assets: [{ name: 'a.apk', browser_download_url: 'https://x/a.apk', size: 42 }] }).size === 42);
+
+  // ---- In-app install wiring ----------------------------------------------
+  console.log('\nin-app install wiring');
+  const apkUpdateSrc = fs.readFileSync(path.join(ROOT, 'src/services/apkUpdate.js'), 'utf8');
+  check('apkUpdate verifies the PK zip magic', apkUpdateSrc.includes('UEsD') || apkUpdateSrc.includes('APK_MAGIC'));
+  check('apkUpdate checks size against the release asset', apkUpdateSrc.includes('expectedSize'));
+  check('apkUpdate deletes failed downloads', (apkUpdateSrc.match(/deleteQuietly/g) || []).length >= 3);
+  check('apkUpdate uses a content URI + install intent', apkUpdateSrc.includes('getContentUriAsync') && apkUpdateSrc.includes('android.intent.action.VIEW') && apkUpdateSrc.includes('FLAG_GRANT_READ_URI_PERMISSION'));
+  check('the manifest permission is declared', JSON.parse(fs.readFileSync(path.join(ROOT, 'app.json'), 'utf8')).expo.android.permissions.includes('android.permission.REQUEST_INSTALL_PACKAGES'));
+  const settingsSrc = fs.readFileSync(path.join(ROOT, 'src/screens/SettingsScreen.js'), 'utf8');
+  check('Settings offers download & install', settingsSrc.includes('runUpdateInstall') && settingsSrc.includes('Download & install'));
+  const homeSrc = fs.readFileSync(path.join(ROOT, 'src/screens/HomeScreen.js'), 'utf8');
+  check('the Home modal installs in-app too', homeSrc.includes('installUpdate') && homeSrc.includes('apkInstallSupported'));
 
   console.log(`\n${passes} passed, ${failures} failed`);
   process.exit(failures === 0 ? 0 : 1);

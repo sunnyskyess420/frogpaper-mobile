@@ -9,13 +9,14 @@
 // and close the sentence, and a mode-specific negative list. The mode's own
 // wording replaces the bare mode word the composer used to append, so a mode
 // still colours the whole sentence without saying its name twice.
-import { MODES, SETTING_SUGGESTIONS } from '../data/promptOptions';
+import { MODES } from '../data/promptOptions';
 import PROMPT_MODES from '../data/promptModes.json';
 import {
   ATMOSPHERE_OPTIONS,
   COLOR_OPTIONS,
   LIGHTING_OPTIONS,
   MOOD_OPTIONS,
+  SETTING_OPTIONS,
   STYLE_OPTIONS,
   SUBJECT_OPTIONS,
 } from './keywordBank';
@@ -296,7 +297,7 @@ export function randomCombo(rand = Math.random) {
   return {
     mode: pick(MODES),
     subject: pick(SUBJECT_OPTIONS),
-    setting: pick(SETTING_SUGGESTIONS),
+    setting: pick(SETTING_OPTIONS),
     style: pick(STYLE_OPTIONS),
     lighting: pick(LIGHTING_OPTIONS),
     color: pick(COLOR_OPTIONS),

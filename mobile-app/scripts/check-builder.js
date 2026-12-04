@@ -234,6 +234,16 @@ function checkLists() {
       options.SETTING_SUGGESTIONS.every((item) => typeof item === 'string' && item.trim().length > 0),
     `length=${options.SETTING_SUGGESTIONS && options.SETTING_SUGGESTIONS.length}`
   );
+  // The Setting row opens the same picker sheet as every other row now, so it
+  // draws from the enriched bank list (suggestions first, desktop bank after).
+  check(
+    'SETTING_OPTIONS is the enriched settings bank',
+    Array.isArray(bank.SETTING_OPTIONS) &&
+      bank.SETTING_OPTIONS.length > options.SETTING_SUGGESTIONS.length &&
+      bank.SETTING_OPTIONS.length <= bank.MAX_OPTIONS &&
+      options.SETTING_SUGGESTIONS.every((item) => bank.SETTING_OPTIONS.includes(item)),
+    `length=${bank.SETTING_OPTIONS && bank.SETTING_OPTIONS.length}`
+  );
 }
 
 // --- 4: randomCombo -------------------------------------------------------
@@ -243,7 +253,7 @@ function checkRandomCombo() {
   const lists = {
     mode: options.MODES,
     subject: bank.SUBJECT_OPTIONS,
-    setting: options.SETTING_SUGGESTIONS,
+    setting: bank.SETTING_OPTIONS,
     style: bank.STYLE_OPTIONS,
     lighting: bank.LIGHTING_OPTIONS,
     color: bank.COLOR_OPTIONS,

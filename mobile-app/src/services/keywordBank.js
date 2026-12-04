@@ -15,13 +15,16 @@ import {
   ATMOSPHERES,
   LIGHTING,
   MOODS,
+  SETTING_SUGGESTIONS,
   STYLES,
   SUBJECTS,
 } from '../data/promptOptions';
 
-// A picker that scrolls forever is worse than one with fewer words, so the
-// merged lists stop here. The app's own words always fit - they come first.
-export const MAX_OPTIONS = 60;
+// A picker that scrolls forever is worse than one with fewer words, but the
+// full desktop banks run past 100 entries now - the search field and the ★
+// favourites carry the load, so the cap only guards a runaway JSON. The app's
+// own words always fit - they come first.
+export const MAX_OPTIONS = 200;
 
 function key(value) {
   return String(value || '').trim().toLowerCase();
@@ -58,6 +61,10 @@ export const STYLE_OPTIONS = mergeOptions(STYLES, bankList('styles'));
 export const MOOD_OPTIONS = mergeOptions(MOODS, bankList('mood'));
 export const ATMOSPHERE_OPTIONS = mergeOptions(ATMOSPHERES, bankList('atmosphere'));
 export const LIGHTING_OPTIONS = mergeOptions(LIGHTING, bankList('lighting'));
+// The Setting row's picker: the curated suggestions first, then the desktop's
+// full settings bank. The row still accepts anything typed - the sheet's
+// custom field is unchanged.
+export const SETTING_OPTIONS = mergeOptions(SETTING_SUGGESTIONS, bankList('settings'));
 
 // Not on screen yet - carried over so a later row (or the Automate screen) can
 // use them without touching the source file again.
@@ -92,6 +99,7 @@ export function bankExtraCount() {
     Math.max(0, STYLE_OPTIONS.length - STYLES.length) +
     Math.max(0, MOOD_OPTIONS.length - MOODS.length) +
     Math.max(0, ATMOSPHERE_OPTIONS.length - ATMOSPHERES.length) +
-    Math.max(0, LIGHTING_OPTIONS.length - LIGHTING.length)
+    Math.max(0, LIGHTING_OPTIONS.length - LIGHTING.length) +
+    Math.max(0, SETTING_OPTIONS.length - SETTING_SUGGESTIONS.length)
   );
 }

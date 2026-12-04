@@ -107,6 +107,19 @@ export async function removeFromQueue(id) {
   return next;
 }
 
+// The AbortController for the run in flight, so a queued request can be
+// cancelled for real - the in-flight HTTP call dies and the loop stops before
+// the next entry instead of burning backend time on prompts the user dropped.
+let activeController = null;
+
+export function cancelQueueRun() {
+  if (activeController) {
+    activeController.abort();
+    return true;
+  }
+  return false;
+}
+
 export async function clearQueue() {
   const queue = await readQueue();
   await writeQueue([]);
@@ -129,17 +142,31 @@ let activeRun = null;
 async function runQueue({ includeFailed = true, onProgress } = {}) {
   const snapshot = await readQueue();
   const pending = snapshot.filter((entry) => includeFailed || !entry.failed);
+  const controller = new AbortController();
+  activeController = controller;
 
   const summary = {
     attempted: 0,
     succeeded: [], // [{ entry, image }]
     failed: [], // [{ entry, message, status }]
     stoppedOffline: false,
+    cancelled: false,
     error: null,
     remaining: snapshot.length,
   };
 
   for (const entry of pending) {
+    if (controller.signal.aborted) {
+      summary.cancelled = true;
+      break;
+    }
+    // The snapshot was taken at the start of the run: an entry the user
+    // removed while the run was busy must not still be generated (and paid
+    // for). Re-check the live queue before every request.
+    const live = await readQueue();
+    if (!live.some((item) => item.id === entry.id)) {
+      continue;
+    }
     summary.attempted += 1;
     if (onProgress) {
       onProgress({ entry, attempted: summary.attempted, total: pending.length });
@@ -154,9 +181,15 @@ async function runQueue({ includeFailed = true, onProgress } = {}) {
         seed: entry.seed === null ? undefined : entry.seed,
         provider: entry.provider || undefined,
         timeoutMs: GENERATE_TIMEOUT_MS,
+        signal: controller.signal,
       });
       image = response.image;
     } catch (err) {
+      if (controller.signal.aborted || (err && err.name === 'AbortError')) {
+        // The user stopped the run: keep this entry and everything behind it.
+        summary.cancelled = true;
+        break;
+      }
       if (isOfflineError(err)) {
         // Nothing answered: keep this entry and everything behind it for the
         // next attempt. Stop here - the whole backend is unreachable.
@@ -197,6 +230,7 @@ export function processQueue(options = {}) {
   }
   activeRun = runQueue(options).finally(() => {
     activeRun = null;
+    activeController = null;
   });
   return activeRun;
 }
@@ -218,6 +252,9 @@ export function describeQueueRun(summary) {
   if (summary.stoppedOffline) {
     parts.push(`Backend still unreachable - ${summary.remaining} kept in the queue.`);
   }
+  if (summary.cancelled) {
+    parts.push(`Stopped - ${summary.remaining} still queued.`);
+  }
   if (summary.failed.length > 0) {
     const reason = summary.failed[0].message;
     parts.push(
@@ -235,6 +272,7 @@ export default {
   listQueue,
   removeFromQueue,
   clearQueue,
+  cancelQueueRun,
   processQueue,
   describeQueueRun,
   MAX_QUEUE,

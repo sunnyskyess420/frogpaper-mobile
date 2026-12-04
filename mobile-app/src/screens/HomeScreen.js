@@ -15,13 +15,17 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import api, { getBaseUrl } from '../services/api';
-import { loadRotation, runOnLaunch } from '../services/wallpaperRotation';
+import {
+  loadRotation,
+  runOnLaunch,
+} from '../services/wallpaperRotation';
 import { describeQueueRun, listQueue, processQueue } from '../services/generationQueue';
 import { colors, radii, spacing, themedStyles, useTheme } from '../theme';
 import { getGallerySource, PHONE as PHONE_SOURCE } from '../services/gallerySource';
 import { localImageCount } from '../services/localGallery';
 import { readCachedUpdate, refreshUpdateIfStale } from '../services/updateState';
 import { RELEASES_URL, shouldPromptUpdate } from '../services/updateCheck';
+import { apkInstallSupported, installUpdate } from '../services/apkUpdate';
 import { hasSeenWelcome } from '../services/firstRun';
 import { shuffleWallpaperOnce } from '../services/shuffle';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -35,6 +39,7 @@ const UPDATE_DISMISSED_KEY = '@frogpaper/update_prompt_dismissed';
 // returns an empty string when there is no concrete time to show. The
 // device's own locale and timezone drive the format so the user reads a
 // time that matches their clock, not a UTC value.
+
 function retryAfterText(retryAt, prefix = 'Retrying after ') {
   if (typeof retryAt !== 'number' || !Number.isFinite(retryAt)) {
     return '';
@@ -259,6 +264,8 @@ export default function HomeScreen() {
             setUpdateModal({
               latest: state.latest,
               url: typeof state.url === 'string' ? state.url : RELEASES_URL,
+              apkUrl: typeof state.apkUrl === 'string' ? state.apkUrl : null,
+              apkSize: Number.isFinite(state.apkSize) ? state.apkSize : null,
             });
           }
         } catch (err) {
@@ -271,15 +278,15 @@ export default function HomeScreen() {
     };
   }, []);
 
-  // "Get update" opens the GitHub release page in the device browser. We
-  // persist the dismissed version before opening so the modal cannot come
-  // back on the next launch even if the user never returns to the app - the
-  // browser is the intended next step. The button is the ONLY thing that
-  // opens the browser; the modal never opens it on its own.
+  // "Get update" downloads and installs the APK right here on Android; every
+  // other path (no APK asset, non-Android, a failed download) opens the
+  // GitHub release page in the device browser instead. We persist the
+  // dismissed version before either path so the modal cannot come back on
+  // the next launch even if the user never returns to the app.
+  const [updateBusy, setUpdateBusy] = useState(false);
   const getUpdate = useCallback(async () => {
     const target = updateModal;
-    setUpdateModal(null);
-    if (!target) {
+    if (!target || updateBusy) {
       return;
     }
     try {
@@ -287,12 +294,31 @@ export default function HomeScreen() {
     } catch (err) {
       // best-effort - if the write fails the user just sees the modal again
     }
-    const url = target.url || RELEASES_URL;
-    Linking.openURL(url).catch(() => {
-      // Silently ignore - the device may not have a browser configured.
-      // The release URL is in the modal body so the user can type it.
-    });
-  }, [updateModal]);
+    const openPage = () => {
+      const url = target.url || RELEASES_URL;
+      Linking.openURL(url).catch(() => {
+        // Silently ignore - the device may not have a browser configured.
+        // The release URL is in the modal body so the user can type it.
+      });
+    };
+    if (apkInstallSupported() && target.apkUrl) {
+      setUpdateBusy(true);
+      try {
+        const result = await installUpdate(target);
+        setUpdateModal(null);
+        if (!result.ok) {
+          // In-app install could not complete - the release page is the
+          // honest fallback either way.
+          openPage();
+        }
+      } finally {
+        setUpdateBusy(false);
+      }
+      return;
+    }
+    setUpdateModal(null);
+    openPage();
+  }, [updateModal, updateBusy]);
 
   // "Later" persists the dismissed version and closes the modal. The same
   // version will not re-prompt; a newer one will, via shouldPromptUpdate's
@@ -526,16 +552,18 @@ export default function HomeScreen() {
               FrogPaper {updateModal ? updateModal.latest : ''} is available
             </Text>
             <Text style={styles.updateModalBody}>
-              A new release is ready to install - tap Get update to open the
-              download page, or Later to keep this version. FrogPaper will
-              remind you the next time a newer release ships.
+              A new release is ready to install - tap Get update to download
+              and install it right here, or Later to keep this version.
+              FrogPaper will remind you the next time a newer release ships.
             </Text>
             <View style={styles.updateModalButtons}>
-              <Pressable style={styles.updateModalLater} onPress={dismissUpdate}>
+              <Pressable style={styles.updateModalLater} onPress={dismissUpdate} disabled={updateBusy}>
                 <Text style={styles.updateModalLaterText}>Later</Text>
               </Pressable>
-              <Pressable style={styles.updateModalGet} onPress={getUpdate}>
-                <Text style={styles.updateModalGetText}>Get update</Text>
+              <Pressable style={styles.updateModalGet} onPress={getUpdate} disabled={updateBusy}>
+                <Text style={styles.updateModalGetText}>
+                  {updateBusy ? 'Downloading…' : 'Get update'}
+                </Text>
               </Pressable>
             </View>
           </View>

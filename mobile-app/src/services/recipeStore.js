@@ -11,6 +11,7 @@
  * swallowed so the screen around it keeps working.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { sanitizeVariables } from './recipeTransfer';
 
 export const RECIPES_KEY = '@frogpaper/userRecipes';
 export const RECIPE_FAVOURITES_KEY = '@frogpaper/recipeFavourites';
@@ -141,6 +142,41 @@ export async function saveUserRecipe({ name, description, prompt, negative } = {
 }
 
 /**
+ * Persist an already-shaped recipe (from recipeTransfer.parseRecipeFile).
+ * Unlike saveUserRecipe this keeps the template's {slot} placeholders and
+ * option lists, so an imported desktop recipe still has slots to fill in.
+ * `prompt` mirrors the template only to satisfy listUserRecipes' filter.
+ */
+export async function importUserRecipe({ name, description, template, variables, negative } = {}) {
+  const safeName = shorten(name, NAME_LIMIT);
+  const safeTemplate = shorten(template, PROMPT_LIMIT);
+  if (!safeName) {
+    return { ok: false, reason: 'name', message: 'That recipe has no name.' };
+  }
+  if (!safeTemplate) {
+    return { ok: false, reason: 'template', message: 'That recipe has no template text.' };
+  }
+  const recipe = {
+    name: safeName,
+    description: shorten(description, DESCRIPTION_LIMIT),
+    prompt: safeTemplate,
+    template: safeTemplate,
+    variables: sanitizeVariables(variables),
+    negative: shorten(negative, NEGATIVE_LIMIT),
+    savedAt: new Date().toISOString(),
+    imported: true,
+  };
+  const current = await readList(RECIPES_KEY);
+  const kept = current.filter((item) => item && !sameName(item.name, safeName));
+  const next = [recipe, ...kept].slice(0, USER_RECIPE_LIMIT);
+  const stored = await writeList(RECIPES_KEY, next);
+  if (!stored) {
+    return { ok: false, reason: 'storage', message: 'Could not save that recipe on this phone.' };
+  }
+  return { ok: true, recipe };
+}
+
+/**
  * Remove one of the owner's recipes. Built-in recipes are not stored here, so
  * they can never be deleted by this.
  */
@@ -189,11 +225,16 @@ export function toComposerRecipe(recipe) {
   if (!recipe || typeof recipe !== 'object') {
     return null;
   }
+  const name = clean(recipe.name);
+  const template = clean(recipe.template) || clean(recipe.prompt);
+  if (!name || !template) {
+    return null;
+  }
   return {
-    name: clean(recipe.name),
+    name,
     description: clean(recipe.description),
-    template: clean(recipe.prompt),
-    variables: {},
+    template,
+    variables: sanitizeVariables(recipe.variables),
     negative: clean(recipe.negative),
   };
 }

@@ -9,11 +9,16 @@ export const GALLERY_PREFS_KEY = '@frogp…refs';
 
 export const SORT_VALUES = ['newest', 'oldest', 'favorites', 'name'];
 export const CAPTION_VALUES = ['name', 'prompt'];
+export const BUCKET_VALUES = ['all', 'generated', 'manual', 'styled'];
+export const RATIO_VALUES = ['all', '16:9', '9:16', '1:1'];
 
 export const DEFAULT_GALLERY_PREFS = {
   sortBy: 'newest',
   favoritesOnly: false,
   captionMode: 'name',
+  bucket: 'all',
+  ratio: 'all',
+  tag: '',
 };
 
 function sanitize(raw) {
@@ -24,6 +29,15 @@ function sanitize(raw) {
     }
     if (CAPTION_VALUES.includes(raw.captionMode)) {
       prefs.captionMode = raw.captionMode;
+    }
+    if (BUCKET_VALUES.includes(raw.bucket)) {
+      prefs.bucket = raw.bucket;
+    }
+    if (RATIO_VALUES.includes(raw.ratio)) {
+      prefs.ratio = raw.ratio;
+    }
+    if (typeof raw.tag === 'string') {
+      prefs.tag = raw.tag.slice(0, 60);
     }
     prefs.favoritesOnly = !!raw.favoritesOnly;
   }

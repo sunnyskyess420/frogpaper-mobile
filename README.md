@@ -12,7 +12,7 @@ AI wallpaper studio for Android. Generate phone wallpapers from a text prompt or
 build them from dropdowns, keep them on the phone where they cannot be lost, and
 rotate them as your wallpaper.
 
-**Versions:** app **1.14.1** (versionCode 57) · backend **1.9.45**.
+**Versions:** app **1.16.0** (versionCode 58) · backend **1.9.45**.
 They move independently - the backend version changes when the API changes, the
 app version when the APK changes.
 
@@ -21,14 +21,53 @@ app version when the APK changes.
 
 ## What it does
 
-### New in 1.14.1
+### New in 1.16.0
 
-- **The Build screen explains itself** - Settings -> Help now holds "How to build
-  a prompt": what each row wants (a thing, not a feeling; a place, not a format),
-  what the buttons do, four habits that make a prompt work, and the worked
-  example that turned "Christmas" into a dark forest. The same card links the
-  AI-keys help, so both answers live in one place. The text is kept in step with
-  `docs/PROMPT_BUILDER_TUTORIAL.md`.
+This release carries everything staged since 1.14.1 - the gallery **tags**
+feature listed under 1.15.0 (which was never published on its own) plus:
+
+- **Pinned ★ favourites in every Build picker** - star any option and it
+  collects in a *Favourites* section at the top of that row's sheet, above
+  Recent. Pins are remembered per row on the phone.
+- **Named sessions** - save a whole setup (Build rows + recipe + prompt on
+  Build; prompt + engine + size + seed on Generate) under a name, then load it
+  back in one tap. Overwrite-by-name, capped at 30, delete with confirm.
+- **The desktop's full prompt banks** - Build pickers now offer the desktop
+  app's complete lists: 130 subjects, 90 settings (new picker row), 63 styles,
+  67 lighting, 54 moods, 59 atmospheres. Every list searches, and *Randomise*
+  draws from the same banks.
+- **Gallery filters, desktop-style** - two new chip rows: source buckets
+  (All / Generated / Manual / Styled) and aspect ratios (16:9 / Portrait /
+  Square) computed from real pixels, using the desktop's exact tolerances.
+  They compose with search, sort, favourites and tags, show live counts, and
+  are remembered.
+- **Bulk export** - select mode gains *Export*: original size or a centred
+  9:16 crop, written to a folder you pick (Android's folder picker, or the
+  photo library elsewhere). No generation credits involved - it only copies
+  images you already have.
+- **Recipe import / export** - every recipe gets a ⇪ button that shares a
+  `.json` file the desktop app can import directly (slots intact), and
+  *Import a recipe (.json)…* brings desktop recipes onto the phone.
+- **Cancellable generation queue** - the offline queue now lists every waiting
+  prompt with a per-row remove, a *Stop after this one* button that aborts
+  the in-flight request, and a fix so a prompt removed mid-run is never
+  generated (or paid for).
+- **In-app updates on Android** - *Get update* / *Download & install* now
+  download the release APK, verify it (size + APK signature bytes), and hand
+  it straight to Android's installer - no browser detour. Other platforms
+  still open the release page.
+
+### New in 1.15.0
+
+- **Tags on wallpapers** - tag a picture from its long-press sheet (*Tag this
+  wallpaper*), or tag a whole selection at once with *Select* → *Tag*. Tags are
+  suggested as you type and offered back as chips, and every tag appears above
+  the grid with how many pictures carry it: tap one to see only those, tap
+  *Clear* to go back. `Night Sky`, `night sky` and `#night  sky` are one tag;
+  a picture holds up to 8. Deleting a picture deletes its tags, and the store is
+  kept on the phone only.
+- **`npm run check:tags`** - 58 headless checks for the tag store (normalising,
+  caps, bulk edits, pruning, a damaged store) and for the gallery wiring.
 
 ### New in 1.14.0
 
@@ -122,9 +161,12 @@ app version when the APK changes.
   it is always reachable.
 - **Build screen** - assemble a prompt from the desktop app's own lists, merged
   with the desktop keyword bank: 10 **modes** (each with its real style/quality
-  wording and its own negative list), plus subjects, styles, lighting, colours,
-  moods and atmospheres (60 subjects, 39 lighting, 33 moods, 32 atmospheres),
-  a free-text setting, and **recipes** (templates with rollable variable slots).
+  wording and its own negative list), plus subjects, settings, styles, lighting,
+  colours, moods and atmospheres (130 subjects, 90 settings, 63 styles, 67
+  lighting, 19 colours, 54 moods, 59 atmospheres),
+  a settings picker, ★ pinned favourites and **Recent** chips on every row,
+  and **recipes** (templates with rollable variable slots, importable and
+  exportable as `.json`). Named **sessions** save and restore a whole setup.
   Long lists carry a filter field, the last few picks come back as **Recent**
   chips, and the selection is remembered next time the screen opens. A live
   preview shows the sentence as it forms; *Use this prompt* hands the prompt
@@ -135,8 +177,12 @@ app version when the APK changes.
   usable the app says so instead of silently switching. When a paid engine fails,
   the free one is used and the app tells you.
 - **Gallery** - runs from **this phone** by default (your own images, immune to
-  server wipes), with the server list available as the other source. Import the
-  wallpapers you saved to an SD-card folder, upload from the device, delete, and a
+  server wipes), with the server list available as the other source. Search,
+  sort, favourites, tags, source buckets (Generated / Manual / Styled) and
+  aspect-ratio filters (16:9 / Portrait / Square), bulk **Export** (original or
+  centred 9:16 crop to a picked folder), import the
+  wallpapers you saved to an SD-card folder, upload from the device, delete, tag
+  a picture or a whole selection and filter by tag, and a
   full-screen viewer with swipe, pinch-zoom, pan and double-tap.
 - **When a generation finishes** the image opens full-screen by itself with
   *Set as wallpaper*, *Save to device* and *Generate again* (which re-runs the same
@@ -147,7 +193,8 @@ app version when the APK changes.
   remembered on the phone.
 - **Wallpaper rotation** - one control: `Off` / `Every time I open` / `Once a day`,
   with the source `Surprise me` / `My favourites` / `Random from my gallery`.
-  It only ever acts while the app is open, and a failed run backs off for 2 hours.
+  It only ever acts while the app is open, and a failed run backs off for
+  2 hours.
 - **Access key** - optional shared secret (`FROGPAPER_ACCESS_KEY`). Image URLs also
   accept it as `?key=***` because `<Image>` and `File.downloadFileAsync` cannot send
   headers.
@@ -250,16 +297,21 @@ react-test-renderer) to load the app's ESM/JSX modules directly.
 |---------|----------------|
 | `npm run check:local-gallery` (in `mobile-app/`) | phone gallery store, SD import bridge (36) |
 | `npm run check:recipelib` | saved recipes + favourites store (40) |
-| `npm run check:keywords` | keyword bank merge, caps, subject expansion (102) |
+| `npm run check:keywords` | keyword bank merge, caps, subject expansion (109) |
 | `npm run check:recipes` | recipes, variable slots, negative presets (117) |
-| `npm run check:builder` | prompt builder, modes, composition (92) |
-| `npm run check:ui` | mounts the Build screen: every dropdown, the filter, recents, undo, recipes, live theme switch (130) |
-| `npm run check:screens` | every screen mounts under the theme provider; Settings -> Appearance and the Help guide (28) |
+| `npm run check:recipetransfer` | recipe JSON export/import, desktop format round-trip (36) |
+| `npm run check:builder` | prompt builder, modes, composition (93) |
+| `npm run check:ui` | mounts the Build screen: every dropdown, the filter, recents, undo, recipes, live theme switch (139) |
+| `npm run check:screens` | every screen mounts under the theme provider; Settings -> Appearance flow, all five themes (28) |
 | `npm run check:engine` | engine preference persistence + provider info labels & filename prefixes (64) |
-| `npm run check:rotation` | wallpaper rotation, cooldown retryAt, last-change record, legacy migration, saved engine (64) |
-| `npm run check:offline` | offline cache + generation queue (29) |
+| `npm run check:rotation` | wallpaper rotation frequencies, sources, cooldown retryAt, last-change record (67) |
+| `npm run check:offline` | offline cache + generation queue, incl. cancel + mid-run removal (33) |
+| `npm run check:galleryfilters` | gallery buckets, ratio tolerances, 9:16 crop geometry, prefs (38) |
 | `npm run check:favorites` | starred pictures + remembered update answer (21) |
-| `npm run check:update` | version compare, offline / no-releases states, one-time update prompt decision (35) |
+| `npm run check:tags` | wallpaper tags: normalising, caps, bulk edits, pruning, damaged store (58) |
+| `npm run check:pins` | pinned ★ favourites in Build pickers: order, dedupe, store, wiring (37) |
+| `npm run check:sessions` | named sessions: fields, auto-name, overwrite, locked engine, wiring (46) |
+| `npm run check:update` | version compare, APK asset picking, offline / no-releases states, update prompt + install wiring (49) |
 | `npm run check:theme` | every palette: same tokens, same contrast, no raw colours (51) |
 | `npm run check:versions` | app.json / package.json agree; Gradle too when `android/` exists (5) |
 | `npm run check:navigation` | every screen is registered and reachable (19) |
@@ -276,11 +328,18 @@ react-test-renderer) to load the app's ESM/JSX modules directly.
 The two provider/wallpaper scripts talk to the *running* server paths and need
 `backend/access_key.txt` moved aside temporarily (they do not send the key).
 
-## Verified for 1.14.1 (2026-11-22)
+## Verified for 1.16.0 (2026-12-03)
 
 | Check | Result |
 |-------|--------|
-| App checks (the `check:*` suites) | PASS - 19 suites, 938 checks (`check:sentry` and `check:signing-config` also pass) |
+| App checks (the `check:*` suites) | PASS - 25 suites, 1,200 checks + signing-config (6); `check:sentry` passes with 2 intended warnings |
+| Device test + signed APK | see release notes - build and `apksigner verify` before publishing |
+
+## Verified for 1.14.0 (2026-11-22)
+
+| Check | Result |
+|-------|--------|
+| App checks (the `check:*` suites) | PASS - 19 suites, 929 checks (`check:sentry` and `check:signing-config` also pass) |
 | Sentry checks | PASS with 2 warnings (no DSN configured, as intended) |
 | Web bundle compiles (`npx expo export --platform web`) | PASS - 1.2 MB bundle |
 | App runs in a browser (`npx expo start --web`) | PASS - all five themes switched by hand; Build dropdowns, filter, recents, undo, recipe picker used |

@@ -5,13 +5,14 @@
 // Built from the phone's own gallery first (each saved image carries the prompt
 // it was made from), so it works offline and survives the server's storage being
 // wiped. Recent prompts from the backend are merged in as a bonus.
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
   Pressable,
   RefreshControl,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -42,6 +43,9 @@ export default function HistoryScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
+  const [query, setQuery] = useState('');
+  const listRef = useRef(null);
+  const [showScrollTop, setShowScrollTop] = useState(false);
 
   const load = useCallback(async (showSpinner = true) => {
     if (showSpinner) {
@@ -145,6 +149,14 @@ export default function HistoryScreen() {
     }, { pop: true });
   };
 
+  const filtered = query.trim()
+    ? items.filter((entry) =>
+        `${entry.prompt}\n${entry.negative_prompt || ''}`
+          .toLowerCase()
+          .includes(query.trim().toLowerCase())
+      )
+    : items;
+
   const renderItem = ({ item }) => (
     <View style={styles.card}>
       <Text style={styles.promptText}>{item.prompt}</Text>
@@ -176,9 +188,15 @@ export default function HistoryScreen() {
   return (
     <View style={styles.screen}>
       <FlatList
-        data={items}
+        ref={listRef}
+        data={filtered}
         keyExtractor={(item, index) => `${index}-${item.prompt}`}
         renderItem={renderItem}
+        keyboardShouldPersistTaps="handled"
+        onScroll={(event) =>
+          setShowScrollTop(event.nativeEvent.contentOffset.y > 600)
+        }
+        scrollEventThrottle={200}
         contentContainerStyle={[styles.listContent, { paddingBottom: insets.bottom + spacing.xl }]}
         refreshControl={
           <RefreshControl
@@ -192,8 +210,20 @@ export default function HistoryScreen() {
         }
         ListHeaderComponent={
           <View style={styles.headerBlock}>
+            <TextInput
+              style={styles.searchInput}
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Search prompts..."
+              placeholderTextColor={colors.muted}
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="search"
+            />
             <Text style={styles.header}>
-              {items.length} prompt{items.length === 1 ? '' : 's'}
+              {query.trim()
+                ? `${filtered.length} of ${items.length} prompt${items.length === 1 ? '' : 's'}`
+                : `${items.length} prompt${items.length === 1 ? '' : 's'}`}
             </Text>
             {error !== null && (
               <View style={styles.errorCard}>
@@ -214,15 +244,31 @@ export default function HistoryScreen() {
         ListEmptyComponent={
           error === null ? (
             <View style={styles.emptyCard}>
-              <Text style={styles.emptyTitle}>No prompts yet</Text>
+              <Text style={styles.emptyTitle}>
+                {query.trim() ? 'No matches' : 'No prompts yet'}
+              </Text>
               <Text style={styles.emptyText}>
-                Generate a wallpaper and its prompt shows up here, ready to reuse.
-                Wallpapers you saved before this feature existed may not appear.
+                {query.trim()
+                  ? 'Nothing in your prompt history contains that text.'
+                  : 'Generate a wallpaper and its prompt shows up here, ready to reuse. Wallpapers you saved before this feature existed may not appear.'}
               </Text>
             </View>
           ) : null
         }
       />
+      {showScrollTop ? (
+        <Pressable
+          style={[styles.scrollTopButton, { bottom: insets.bottom + spacing.lg }]}
+          onPress={() =>
+            listRef.current &&
+            listRef.current.scrollToOffset({ offset: 0, animated: true })
+          }
+          accessibilityRole="button"
+          accessibilityLabel="Back to top"
+        >
+          <Text style={styles.scrollTopText}>↑</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -248,6 +294,38 @@ const styles = themedStyles(() => ({
   },
   headerBlock: {
     marginBottom: spacing.md,
+  },
+  searchInput: {
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radii.sm,
+    color: colors.text,
+    fontSize: 14,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 10,
+    marginBottom: spacing.sm,
+  },
+  scrollTopButton: {
+    position: 'absolute',
+    right: spacing.lg,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+  },
+  scrollTopText: {
+    color: colors.bg,
+    fontSize: 22,
+    fontWeight: '900',
+    marginTop: -2,
   },
   header: {
     color: colors.muted,

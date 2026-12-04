@@ -16,10 +16,12 @@ import api from '../services/api';
 import { getByokSnapshot, getByokSnapshotAsync, isOfflineError } from '../services/api';
 import {
   MAX_QUEUE,
+  cancelQueueRun,
   describeQueueRun,
   enqueue,
   listQueue,
   processQueue,
+  removeFromQueue,
 } from '../services/generationQueue';
 import { capabilities, setAsWallpaper } from '../services/deviceMedia';
 import {
@@ -36,6 +38,15 @@ import NEGATIVE_PRESETS from '../data/negativePresets.json';
 import WallpaperImage from '../components/WallpaperImage';
 import ProviderFallbackNotice from '../components/ProviderFallbackNotice';
 import ByokHelpModal from '../components/ByokHelpModal';
+import SessionSheet from '../components/SessionSheet';
+import { loadSelection } from '../services/builderMemory';
+import {
+  defaultSessionName,
+  deleteSession,
+  listSessions,
+  saveSession,
+  sessionGenerateFields,
+} from '../services/sessionStore';
 import { colors, radii, spacing, themedStyles, useTheme } from '../theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { IDEAS, FAVORITES_KEY } from '../services/promptLibrary';
@@ -112,6 +123,9 @@ export default function GenerateScreen() {
   const [queueOffer, setQueueOffer] = useState(null);
   const [queueBusy, setQueueBusy] = useState(false);
   const [queueNotice, setQueueNotice] = useState(null);
+  // Named sessions: whole setups saved on this phone, listed in the sheet.
+  const [sessions, setSessions] = useState([]);
+  const [sessionsOpen, setSessionsOpen] = useState(false);
   // The AbortError from the Cancel button looks exactly like our own request
   // timeout, so track the intent instead of guessing from the error.
   const cancelledRef = useRef(false);
@@ -180,6 +194,9 @@ export default function GenerateScreen() {
   useEffect(() => {
     loadRecent();
     loadProviders();
+    listSessions()
+      .then(setSessions)
+      .catch(() => {}); // sessions are optional - never block the screen on them
   }, [loadRecent, loadProviders]);
 
   // Favorites (starred prompts) live only on the device. Cap is 12.
@@ -283,6 +300,75 @@ export default function GenerateScreen() {
     setNegative(item.negative_prompt || '');
   };
 
+  // ---- Sessions ---------------------------------------------------------
+  const refreshSessions = async () => {
+    try {
+      setSessions(await listSessions());
+    } catch (err) {
+      // the list is informational only - never break the screen over it
+    }
+  };
+
+  // A session saved here folds in the persisted Build selection, so it
+  // restores both halves of the setup wherever it is loaded from.
+  const saveCurrentSession = async (name) => {
+    const build = await loadSelection();
+    const fields = {
+      ...build,
+      prompt: prompt.trim(),
+      negative: negative.trim(),
+      presetId,
+      seed: seedInput.trim(),
+      providerId: providerId || '',
+    };
+    const result = await saveSession(name, fields);
+    if (result.ok) {
+      await refreshSessions();
+    }
+    return result;
+  };
+
+  const loadSession = (session) => {
+    const fields = sessionGenerateFields(session);
+    if (fields.prompt) {
+      setPrompt(fields.prompt);
+    }
+    if (fields.negative) {
+      setNegative(fields.negative);
+      setMoreOpen(true);
+      setNegativeNotice('Avoid filled from the saved session - review or edit it below.');
+      setPresetNotice(null);
+    }
+    if (fields.presetId && SIZE_PRESETS.some((item) => item.id === fields.presetId)) {
+      setPresetId(fields.presetId);
+    }
+    if (fields.seed) {
+      setSeedInput(fields.seed);
+    }
+    // The engine is only swapped when it can be verified usable right now -
+    // a locked or removed engine keeps the current one and says so, the same
+    // rule a locked engine chip follows. With no provider list loaded yet
+    // there is nothing to verify against, so the engine is left alone.
+    if (fields.providerId && providers.length > 0) {
+      const target = providers.find((p) => p.id === fields.providerId);
+      if (target && isUsable(target)) {
+        setProviderId(target.id);
+        setEngineNotice(null);
+        saveEnginePreference(target.id);
+      } else {
+        setEngineNotice(
+          `That session used the ${target ? target.name : 'saved'} engine, which is not available - kept your current engine.`
+        );
+      }
+    }
+    setSessionsOpen(false);
+  };
+
+  const removeSession = async (session) => {
+    await deleteSession(session.id);
+    await refreshSessions();
+  };
+
   // A quick-negative chip appends its terms to whatever is already in Avoid -
   // the owner's own words are kept, and a term already there is not repeated.
   // The blank "None (Custom Only)" entry clears the field, but only on this
@@ -365,6 +451,19 @@ export default function GenerateScreen() {
     } finally {
       setQueueBusy(false);
     }
+  };
+
+  // Per-entry cancel: safe even mid-run - the queue re-checks the live list
+  // before every request, so a removed entry is never generated.
+  const removeQueued = async (id) => {
+    await removeFromQueue(id);
+    setQueue(await listQueue());
+  };
+
+  // Stop the run: aborts the in-flight request and skips everything behind it.
+  const stopQueued = () => {
+    cancelQueueRun();
+    setQueueNotice({ kind: 'ok', text: 'Stopping - the current request will be cancelled.' });
   };
 
   const generate = async (overridePrompt) => {
@@ -566,6 +665,16 @@ export default function GenerateScreen() {
           onPress={() => navigation.navigate('Build')}
         >
           <Text style={styles.buildRowText}>🧩 Build a prompt from options</Text>
+          <Text style={styles.buildRowChevron}>▸</Text>
+        </Pressable>
+
+        <Pressable
+          style={styles.buildRow}
+          onPress={() => setSessionsOpen(true)}
+        >
+          <Text style={styles.buildRowText}>
+            {sessions.length > 0 ? `🗂 Sessions (${sessions.length})` : '🗂 Sessions'}
+          </Text>
           <Text style={styles.buildRowChevron}>▸</Text>
         </Pressable>
 
@@ -817,6 +926,27 @@ export default function GenerateScreen() {
               Saved on this phone. Queued prompts only run while the app is open, one at a
               time. The oldest is dropped when the queue is full ({MAX_QUEUE}).
             </Text>
+            {queue.map((entry) => (
+              <View key={entry.id} style={styles.queueRow}>
+                <View style={styles.queueRowBody}>
+                  <Text style={styles.queueRowPrompt} numberOfLines={2}>
+                    {entry.prompt}
+                  </Text>
+                  <Text style={styles.queueRowMeta}>
+                    {entry.failed ? 'Refused - tap Run queued to retry · ' : ''}
+                    {entry.width}x{entry.height}
+                  </Text>
+                </View>
+                <Pressable
+                  style={styles.queueRemove}
+                  onPress={() => removeQueued(entry.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove queued request: ${entry.prompt}`}
+                >
+                  <Text style={styles.queueRemoveText}>✕</Text>
+                </Pressable>
+              </View>
+            ))}
             <Pressable
               style={[styles.queueButton, queueBusy && styles.saveButtonBusy]}
               onPress={runQueued}
@@ -828,6 +958,11 @@ export default function GenerateScreen() {
                 <Text style={styles.queueButtonText}>Run queued</Text>
               )}
             </Pressable>
+            {queueBusy && (
+              <Pressable style={styles.queueStopButton} onPress={stopQueued}>
+                <Text style={styles.queueStopText}>Stop after this one</Text>
+              </Pressable>
+            )}
           </View>
         )}
 
@@ -1016,6 +1151,16 @@ export default function GenerateScreen() {
           setByokHelpVisible(false);
           navigation.navigate('Settings', { openCard: 'keys' });
         }}
+      />
+
+      <SessionSheet
+        visible={sessionsOpen}
+        onClose={() => setSessionsOpen(false)}
+        sessions={sessions}
+        nameHint={defaultSessionName({ prompt: prompt.trim() })}
+        onSave={saveCurrentSession}
+        onLoad={loadSession}
+        onDelete={removeSession}
       />
     </KeyboardAvoidingView>
   );
@@ -1485,6 +1630,47 @@ const styles = themedStyles(() => ({
     fontSize: 15,
     fontWeight: '800',
     textAlign: 'center',
+  },
+  queueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  queueRowBody: {
+    flex: 1,
+    paddingRight: spacing.sm,
+  },
+  queueRowPrompt: {
+    color: colors.text,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  queueRowMeta: {
+    color: colors.muted,
+    fontSize: 11,
+    marginTop: 2,
+  },
+  queueRemove: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  queueRemoveText: {
+    color: colors.muted,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  queueStopButton: {
+    alignItems: 'center',
+    marginTop: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  queueStopText: {
+    color: colors.warn,
+    fontSize: 13,
+    fontWeight: '700',
   },
   resultCard: {
     backgroundColor: colors.card,

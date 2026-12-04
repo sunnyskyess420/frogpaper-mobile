@@ -57,6 +57,31 @@ export function compareVersions(a, b) {
 }
 
 /**
+ * Picks the APK asset out of a GitHub release payload. Pure - the headless
+ * check script exercises it without a device. Returns { url, size, name } or
+ * null when the release ships no installable APK (e.g. a notes-only release).
+ */
+export function apkAssetFromRelease(release) {
+  const assets = release && Array.isArray(release.assets) ? release.assets : [];
+  for (const asset of assets) {
+    if (!asset || typeof asset !== 'object') {
+      continue;
+    }
+    const name = String(asset.name || '');
+    const url = asset.browser_download_url;
+    if (typeof url !== 'string' || !/\.apk(\?|#|$)/i.test(url) && !/\.apk$/i.test(name)) {
+      continue;
+    }
+    return {
+      url,
+      size: Number.isFinite(asset.size) ? asset.size : null,
+      name: name || url,
+    };
+  }
+  return null;
+}
+
+/**
  * Asks GitHub what the latest release is.
  *
  * Returns one of:
@@ -86,11 +111,14 @@ export async function checkForUpdate({ timeoutMs = 15000 } = {}) {
       return { state: 'none', current };
     }
     if (compareVersions(tag, current) > 0) {
+      const apk = apkAssetFromRelease(release);
       return {
         state: 'update',
         current,
         latest: String(tag).replace(/^v/i, ''),
         url: release.html_url || RELEASES_PAGE,
+        apkUrl: apk ? apk.url : null,
+        apkSize: apk ? apk.size : null,
       };
     }
     return { state: 'current', current };

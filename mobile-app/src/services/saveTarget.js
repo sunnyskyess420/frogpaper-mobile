@@ -67,7 +67,7 @@ function timestampName(date = new Date()) {
 // and there is no API that returns the folder's display name, so it is pulled
 // out of the URI. The name is stored alongside the URI at pick time anyway -
 // this is only what the picker gets to show when it comes back.
-function folderNameFromUri(uri) {
+export function folderNameFromUri(uri) {
   try {
     const afterTree = decodeURIComponent(String(uri)).split('/tree/').pop() || '';
     const colon = afterTree.indexOf(':');

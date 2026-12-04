@@ -51,6 +51,7 @@ import Constants from 'expo-constants';
 import { resetWelcome } from '../services/firstRun';
 import { RELEASES_URL, runningVersion } from '../services/updateCheck';
 import { refreshUpdateIfStale } from '../services/updateState';
+import { apkInstallSupported, installUpdate } from '../services/apkUpdate';
 import { colors, radii, spacing, themedStyles, useTheme } from '../theme';
 
 // One source of truth: app.json's version. The About summary used to be a
@@ -185,6 +186,37 @@ export default function SettingsScreen() {
     const result = await refreshUpdateIfStale({ maxAgeMs: 0 });
     setUpdateState({ ...result, checking: false });
   }, []);
+
+  // In-app install (Android): download the release APK, verify it, hand it to
+  // the package installer. Anything that cannot go through that path - no APK
+  // asset, non-Android, a failed download - falls back to the release page.
+  const [updateInstall, setUpdateInstall] = useState(null); // null | 'download' | 'install' | { message }
+  const runUpdateInstall = useCallback(async () => {
+    const fallbackToPage = () => {
+      const url = updateState.url || RELEASES_URL;
+      Linking.openURL(url).catch(() => {});
+    };
+    if (!apkInstallSupported() || !updateState.apkUrl) {
+      fallbackToPage();
+      return;
+    }
+    setUpdateInstall('download');
+    const result = await installUpdate(updateState, {
+      onPhase: (phase) => setUpdateInstall(phase),
+    });
+    if (result.ok) {
+      // The installer is on screen now; whatever happens there is Android's
+      // business - coming back shows the new version (or the same one).
+      setUpdateInstall(null);
+      return;
+    }
+    setUpdateInstall(null);
+    if (result.fallback) {
+      fallbackToPage();
+      return;
+    }
+    setUpdateInstall({ message: result.message });
+  }, [updateState]);
 
   // ---- Engine status (which AI engines are ready right now) ---------------
   const [engines, setEngines] = useState({ loading: true, active: null, list: [], error: null });
@@ -661,7 +693,7 @@ export default function SettingsScreen() {
       ? 'On the first time you open FrogPaper each day, the wallpaper changes once - while the app is open, never in the background.'
       : rotationState.frequency === 'open'
         ? 'Every time you open FrogPaper, the wallpaper changes once - while the app is open, never in the background.'
-        : 'FrogPaper never changes your wallpaper on its own.';
+      : 'FrogPaper never changes your wallpaper on its own.';
   const sourceHint =
     rotationState.source === 'surprise'
       ? 'A brand-new wallpaper painted from the surprise idea pool.'
@@ -1611,7 +1643,7 @@ export default function SettingsScreen() {
       >
         <View style={styles.aboutRow}>
           <Text style={styles.aboutKey}>App</Text>
-          <Text style={styles.aboutValue}>{`FrogPaper Mobile ${APP_VERSION} · ${themeLabel}`}</Text>
+          <Text style={styles.aboutValue}>{`FrogPaper Mobile ${APP_VERSION}`}</Text>
         </View>
 
 
@@ -1676,13 +1708,20 @@ export default function SettingsScreen() {
                 {updateState.state === 'update' ? (
                   <Pressable
                     style={[styles.button, styles.buttonSecondary]}
-                    onPress={() => {
-                      const url = updateState.url || RELEASES_URL;
-                      Linking.openURL(url).catch(() => {});
-                    }}
+                    onPress={runUpdateInstall}
+                    disabled={!!updateInstall}
                   >
-                    <Text style={styles.buttonSecondaryText}>Download it</Text>
+                    <Text style={styles.buttonSecondaryText}>
+                      {updateInstall === 'download'
+                        ? 'Downloading...'
+                        : updateInstall === 'install'
+                          ? 'Installing...'
+                          : 'Download & install'}
+                    </Text>
                   </Pressable>
+                ) : null}
+                {updateInstall && updateInstall.message ? (
+                  <Text style={styles.hint}>{updateInstall.message}</Text>
                 ) : null}
               </View>
             </View>

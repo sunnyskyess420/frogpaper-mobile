@@ -1,6 +1,6 @@
 {
   "name": "mobile-app",
-  "version": "1.14.1",
+  "version": "1.16.0",
   "main": "index.js",
   "dependencies": {
     "@expo/metro-runtime": "~57.0.15",
@@ -13,9 +13,11 @@
     "expo": "~57.0.21",
     "expo-clipboard": "57.0.1",
     "expo-constants": "~57.0.17",
+    "expo-document-picker": "~57.0.3",
     "expo-file-system": "~57.0.6",
     "expo-image-manipulator": "~57.0.20",
     "expo-image-picker": "~57.0.16",
+    "expo-intent-launcher": "~57.0.1",
     "expo-media-library": "~57.0.4",
     "expo-secure-store": "~57.0.4",
     "expo-sharing": "~57.0.22",
@@ -45,6 +47,7 @@
     "check:recipes": "node scripts/check-recipes.js",
     "check:errorlog": "node scripts/check-errorlog.js",
     "check:recipelib": "node scripts/check-recipe-store.js",
+    "check:recipetransfer": "node scripts/check-recipe-transfer.js",
     "check:keywords": "node scripts/check-keyword-bank.js",
     "check:accesskey": "node scripts/check-accesskey.js",
     "check:byok": "node scripts/check-byok.js",
@@ -52,6 +55,10 @@
     "check:welcome": "node scripts/check-welcome.js",
     "check:update": "node scripts/check-update.js",
     "check:favorites": "node scripts/check-favorites.js",
+    "check:tags": "node scripts/check-tags.js",
+    "check:galleryfilters": "node scripts/check-gallery-filters.js",
+    "check:pins": "node scripts/check-pins.js",
+    "check:sessions": "node scripts/check-sessions.js",
     "check:theme": "node scripts/check-theme.js",
     "check:navigation": "node scripts/check-navigation.js"
   },

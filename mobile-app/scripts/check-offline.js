@@ -466,6 +466,67 @@ async function checkQueue() {
     JSON.stringify({ requests: bodies.length, sameSummary: firstSummary === secondSummary })
   );
 
+  // Cancelling a run aborts the in-flight request and keeps every entry.
+  await generationQueue.clearQueue();
+  for (let i = 1; i <= 3; i += 1) {
+    await generationQueue.enqueue({ prompt: `cancel me ${i}` });
+  }
+  let abortSeen = false;
+  fetchHandler = (url, options) =>
+    new Promise((resolve, reject) => {
+      const signal = options && options.signal;
+      if (signal && signal.addEventListener) {
+        signal.addEventListener('abort', () => {
+          abortSeen = true;
+          const err = new Error('The operation was aborted.');
+          err.name = 'AbortError';
+          reject(err);
+        });
+      }
+    });
+  const cancelRun = generationQueue.processQueue({ includeFailed: false });
+  await new Promise((resolve) => setTimeout(resolve, 10)); // let request 1 get in flight
+  generationQueue.cancelQueueRun();
+  const cancelSummary = await cancelRun;
+  const afterCancel = await generationQueue.listQueue();
+  check(
+    'cancelling aborts the in-flight request and keeps the whole queue',
+    cancelSummary.cancelled === true &&
+      cancelSummary.attempted === 1 &&
+      cancelSummary.succeeded.length === 0 &&
+      afterCancel.length === 3 &&
+      abortSeen,
+    JSON.stringify({ cancelSummary, remaining: afterCancel.length, abortSeen })
+  );
+  check(
+    'describeQueueRun reports the stop',
+    /Stopped/.test(generationQueue.describeQueueRun(cancelSummary)),
+    generationQueue.describeQueueRun(cancelSummary)
+  );
+
+  // An entry removed while the run is busy is never generated.
+  await generationQueue.clearQueue();
+  await generationQueue.enqueue({ prompt: 'keep me' });
+  await generationQueue.enqueue({ prompt: 'drop me' });
+  bodies.length = 0;
+  fetchHandler = async (url, options) => {
+    bodies.push(JSON.parse(options.body));
+    if (bodies.length === 1) {
+      const live = await generationQueue.listQueue();
+      const drop = live.find((entry) => entry.prompt === 'drop me');
+      if (drop) {
+        await generationQueue.removeFromQueue(drop.id);
+      }
+    }
+    return jsonResponse({ success: true, image: { filename: 'made.png' } }, 201);
+  };
+  const pruneRun = await generationQueue.processQueue({ includeFailed: false });
+  check(
+    'an entry removed mid-run is skipped instead of generated',
+    bodies.length === 1 && bodies[0].prompt === 'keep me' && pruneRun.succeeded.length === 1,
+    JSON.stringify({ bodies, pruneRun })
+  );
+
   await generationQueue.clearQueue();
 }
 

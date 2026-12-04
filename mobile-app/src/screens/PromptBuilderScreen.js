@@ -14,16 +14,14 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  MODES,
-  SETTING_SUGGESTIONS,
-} from '../data/promptOptions';
+import { MODES } from '../data/promptOptions';
 import { composeSelection, randomCombo } from '../services/promptComposer';
 import {
   ATMOSPHERE_OPTIONS,
   COLOR_OPTIONS,
   LIGHTING_OPTIONS,
   MOOD_OPTIONS,
+  SETTING_OPTIONS,
   STYLE_OPTIONS,
   SUBJECT_OPTIONS,
   expandSubject,
@@ -38,11 +36,20 @@ import {
 import RECIPES from '../data/recipes.json';
 import {
   deleteUserRecipe,
+  importUserRecipe,
   listComposerRecipes,
   listFavouriteRecipes,
   saveUserRecipe,
   toggleFavouriteRecipe,
 } from '../services/recipeStore';
+import {
+  parseRecipeFile,
+  recipeToJson,
+} from '../services/recipeTransfer';
+import * as DocumentPicker from 'expo-document-picker';
+import * as Clipboard from 'expo-clipboard';
+import * as Sharing from 'expo-sharing';
+import * as FileSystem from 'expo-file-system/legacy';
 import {
   clearSelection,
   loadRecents,
@@ -51,14 +58,33 @@ import {
   saveRecents,
   saveSelection,
 } from '../services/builderMemory';
+import {
+  isPinned,
+  loadPinMap,
+  pinnedFor,
+  savePinMap,
+  togglePin,
+} from '../services/pinnedOptions';
+import {
+  defaultSessionName,
+  deleteSession,
+  listSessions,
+  saveSession,
+  sessionBuildSelection,
+  sessionHasBuildFields,
+  sessionRecipe,
+} from '../services/sessionStore';
+import SessionSheet from '../components/SessionSheet';
 import { colors, radii, spacing, themedStyles, useTheme } from '../theme';
 
-// The eight rows, in the order they read best as a sentence. The setting row has
-// no fixed list - it opens a text input with the suggestions as chips.
+// The eight rows, in the order they read best as a sentence. Every row opens
+// the same sheet - the setting row's list is the curated suggestions plus the
+// desktop's full settings bank, and its "type your own" field still takes any
+// place the lists do not have.
 const ROWS = [
   { key: 'mode', label: 'Mode', options: MODES },
   { key: 'subject', label: 'Subject', options: SUBJECT_OPTIONS },
-  { key: 'setting', label: 'Setting', options: null },
+  { key: 'setting', label: 'Setting', options: SETTING_OPTIONS },
   { key: 'style', label: 'Style', options: STYLE_OPTIONS },
   { key: 'lighting', label: 'Lighting', options: LIGHTING_OPTIONS },
   { key: 'color', label: 'Colour', options: COLOR_OPTIONS },
@@ -107,7 +133,7 @@ export default function PromptBuilderScreen() {
   const [selection, setSelection] = useState(EMPTY_SELECTION);
   // Which picker sheet is open: { kind: 'row' | 'slot', key } or null.
   const [sheet, setSheet] = useState(null);
-  const [settingOpen, setSettingOpen] = useState(false);
+
   // The sheet's "type your own" field - every row (and recipe slot) accepts a
   // typed value that is not in its list, like the desktop's editable dropdowns.
   const [customText, setCustomText] = useState('');
@@ -115,6 +141,8 @@ export default function PromptBuilderScreen() {
   const [query, setQuery] = useState('');
   // The last few values picked per row (and per recipe slot), from storage.
   const [recents, setRecents] = useState({});
+  // Starred options per row, from storage - they head the sheet's list.
+  const [pins, setPins] = useState({});
   // A Clear all can be taken back for a few seconds.
   const [undo, setUndo] = useState(null); // { selection, recipeValues } | null
   // The saved selection has to land before this screen starts writing its own.
@@ -140,6 +168,11 @@ export default function PromptBuilderScreen() {
   const [saveDescription, setSaveDescription] = useState('');
   const [saveNote, setSaveNote] = useState('');
 
+  // Named sessions: whole setups (rows + recipe + the composed prompt) saved
+  // on this phone, listed in the Sessions sheet.
+  const [sessions, setSessions] = useState([]);
+  const [sessionsOpen, setSessionsOpen] = useState(false);
+
   const refreshRecipeStore = useCallback(async () => {
     try {
       const [mine, stars] = await Promise.all([listComposerRecipes(), listFavouriteRecipes()]);
@@ -150,20 +183,34 @@ export default function PromptBuilderScreen() {
     }
   }, []);
 
+  const refreshSessions = useCallback(async () => {
+    try {
+      setSessions(await listSessions());
+    } catch (error) {
+      // The sheet simply stays empty if the store cannot be read.
+    }
+  }, []);
+
   useEffect(() => {
     refreshRecipeStore();
-  }, [refreshRecipeStore]);
+    refreshSessions();
+  }, [refreshRecipeStore, refreshSessions]);
 
   // Reopen on whatever was left half-built last visit. The write-back below
   // waits for this, so the empty first render can never erase the store.
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const [saved, recentMap] = await Promise.all([loadSelection(), loadRecents()]);
+      const [saved, recentMap, pinMap] = await Promise.all([
+        loadSelection(),
+        loadRecents(),
+        loadPinMap(),
+      ]);
       if (cancelled) {
         return;
       }
       setRecents(recentMap);
+      setPins(pinMap);
       setSelection((current) => ({ ...current, ...saved }));
       hydrated.current = true;
     })();
@@ -255,9 +302,6 @@ export default function PromptBuilderScreen() {
   const clearValue = (key) => {
     setValue(key, '');
     setSheet(null);
-    if (key === 'setting') {
-      setSettingOpen(false);
-    }
   };
 
   const clearRecipeValue = (key) => {
@@ -312,6 +356,36 @@ export default function PromptBuilderScreen() {
     : [];
   const recentValues = activeSheet ? recents[activeSheet.recentKey] || [] : [];
 
+  // Pins belong to the fixed row banks only. A recipe slot's list belongs to
+  // that one recipe, so its values would not mean the same thing pinned under
+  // another.
+  const pinBank = sheet && sheet.kind === 'row' ? sheet.key : null;
+  // Stored pins are matched back to the bank's own wording (and dropped when a
+  // bank no longer offers the value), keeping pin order.
+  const favouriteOptions =
+    pinBank && activeSheet
+      ? pinnedFor(pins, pinBank)
+          .map((pin) =>
+            activeSheet.options.find(
+              (option) => option.toLowerCase() === pin.toLowerCase()
+            )
+          )
+          .filter(Boolean)
+      : [];
+
+  // The star toggles without picking: tapping it must not choose the value or
+  // close the sheet, so it never goes through activeSheet.pick.
+  const toggleOptionPin = (value) => {
+    if (!pinBank) {
+      return;
+    }
+    setPins((current) => {
+      const next = togglePin(current, pinBank, value).map;
+      savePinMap(next);
+      return next;
+    });
+  };
+
   // The custom field starts empty; if the row already holds a value that is not
   // in its list (something typed earlier), it starts as that value so it can be
   // edited in place.
@@ -349,7 +423,6 @@ export default function PromptBuilderScreen() {
     setUndo({ selection, recipeValues });
     setSelection(EMPTY_SELECTION);
     setRecipeValues({});
-    setSettingOpen(false);
     setSheet(null);
     clearSelection();
   };
@@ -366,7 +439,6 @@ export default function PromptBuilderScreen() {
   const chooseRecipe = (name) => {
     setRecipeName(name);
     setRecipeValues({});
-    setSettingOpen(false);
     setSheet(null);
     setRecipeListOpen(false);
   };
@@ -374,9 +446,84 @@ export default function PromptBuilderScreen() {
   const useNormalBuilder = () => {
     setRecipeName(null);
     setRecipeValues({});
-    setSettingOpen(false);
     setSheet(null);
     setRecipeListOpen(false);
+  };
+
+  // Export writes the desktop-compatible single-recipe JSON and hands it to
+  // the share sheet; where sharing is unavailable (web) the JSON lands on the
+  // clipboard instead so nothing is lost.
+  const exportRecipe = async (item) => {
+    const payload = JSON.stringify(recipeToJson(item), null, 2);
+    const slug = String(item.name || 'recipe')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40) || 'recipe';
+    try {
+      if (Platform.OS === 'web' || !(await Sharing.isAvailableAsync())) {
+        await Clipboard.setStringAsync(payload);
+        Alert.alert('Recipe copied', 'Sharing is not available here, so the recipe JSON was copied to the clipboard.');
+        return;
+      }
+      const uri = `${FileSystem.cacheDirectory}frogpaper-recipe-${slug}.json`;
+      await FileSystem.writeAsStringAsync(uri, payload);
+      await Sharing.shareAsync(uri, {
+        mimeType: 'application/json',
+        dialogTitle: `Export ${item.name}`,
+      });
+    } catch (err) {
+      Alert.alert('Could not export', (err && err.message) || 'The recipe file could not be written.');
+    }
+  };
+
+  // Import reads a .json recipe file (single recipe or a {"recipes":[...]}
+  // dump), validates it through recipeTransfer, and stores each usable entry
+  // with its slots intact.
+  const importRecipeFile = async () => {
+    if (Platform.OS === 'web') {
+      Alert.alert('Import needs the app', 'Pick the recipe .json file on Android.');
+      return;
+    }
+    let picked;
+    try {
+      picked = await DocumentPicker.getDocumentAsync({
+        type: ['application/json', 'text/plain', '*/*'],
+        copyToCacheDirectory: true,
+      });
+    } catch (err) {
+      return; // the picker was dismissed or failed - nothing to report
+    }
+    const asset = picked && !picked.canceled ? picked.assets && picked.assets[0] : null;
+    if (!asset || !asset.uri) {
+      return;
+    }
+    let text;
+    try {
+      text = await FileSystem.readAsStringAsync(asset.uri);
+    } catch (err) {
+      Alert.alert('Could not read file', 'The recipe file could not be opened.');
+      return;
+    }
+    const parsed = parseRecipeFile(text);
+    if (!parsed.ok) {
+      Alert.alert('Could not import recipe', parsed.message);
+      return;
+    }
+    let imported = 0;
+    for (const recipe of parsed.recipes) {
+      const result = await importUserRecipe(recipe);
+      if (result.ok) {
+        imported += 1;
+      }
+    }
+    await refreshRecipeStore();
+    Alert.alert(
+      imported > 0 ? 'Recipe imported' : 'Nothing imported',
+      imported > 0
+        ? `${imported} recipe${imported === 1 ? '' : 's'} added - find ${imported === 1 ? 'it' : 'them'} under "Yours" in this list.`
+        : 'None of the recipes in that file could be used.'
+    );
   };
 
   const starRecipe = async (name) => {
@@ -458,6 +605,48 @@ export default function PromptBuilderScreen() {
     );
   };
 
+  // A session snapshots the rows, the recipe and the prompt exactly as
+  // previewed, so loading it later reproduces this screen byte for byte. The
+  // Generate-side fields this screen does not own (size, seed, engine) are
+  // simply absent - a Generate-side load leaves them alone.
+  const saveCurrentSession = async (name) => {
+    const fields = {
+      ...selection,
+      recipeName: recipe ? recipe.name : '',
+      recipeValues: recipe ? recipeValues : {},
+      prompt: preview,
+      negative,
+    };
+    const result = await saveSession(name, fields);
+    if (result.ok) {
+      await refreshSessions();
+    }
+    return result;
+  };
+
+  const loadSession = (session) => {
+    // A session with no Build fields (saved on Generate before any setup was
+    // persisted) leaves these rows alone rather than wiping them.
+    if (sessionHasBuildFields(session)) {
+      setSelection({ ...EMPTY_SELECTION, ...sessionBuildSelection(session) });
+      const restored = sessionRecipe(session);
+      if (restored) {
+        setRecipeName(restored.name);
+        setRecipeValues(restored.values);
+      } else {
+        setRecipeName(null);
+        setRecipeValues({});
+      }
+      setSheet(null);
+    }
+    setSessionsOpen(false);
+  };
+
+  const removeSession = async (session) => {
+    await deleteSession(session.id);
+    await refreshSessions();
+  };
+
   const usePrompt = () => {
     if (!preview) {
       return;
@@ -480,12 +669,7 @@ export default function PromptBuilderScreen() {
   };
 
   const openRow = (row) => {
-    if (row.options) {
-      setSettingOpen(false);
-      setSheet({ kind: 'row', key: row.key });
-    } else {
-      setSettingOpen((open) => !open);
-    }
+    setSheet({ kind: 'row', key: row.key });
   };
 
   return (
@@ -524,6 +708,26 @@ export default function PromptBuilderScreen() {
           </View>
         </Pressable>
 
+        {/* Sessions sit under Recipes: both remember setups, but a session
+            also carries the prompt and (when saved on Generate) the engine
+            and size, where a recipe is only the sentence. */}
+        <Pressable
+          style={styles.row}
+          onPress={() => setSessionsOpen(true)}
+          accessibilityRole="button"
+        >
+          <Text style={styles.rowLabel}>Sessions</Text>
+          <View style={styles.rowValueWrap}>
+            <Text
+              style={[styles.rowValue, sessions.length === 0 && styles.rowValueEmpty]}
+              numberOfLines={1}
+            >
+              {sessions.length > 0 ? `${sessions.length} saved` : 'None'}
+            </Text>
+            <Text style={styles.rowChevron}>▸</Text>
+          </View>
+        </Pressable>
+
         {recipe ? (
           <>
             {recipe.description ? (
@@ -555,62 +759,24 @@ export default function PromptBuilderScreen() {
         ) : (
           ROWS.map((row) => {
           const value = selection[row.key];
-          const isOpen = row.key === 'setting' && settingOpen;
           return (
-            <View key={row.key}>
-              <Pressable
-                style={[styles.row, isOpen && styles.rowOpen]}
-                onPress={() => openRow(row)}
-                accessibilityRole="button"
-                accessibilityState={{ expanded: isOpen }}
-              >
-                <Text style={styles.rowLabel}>{row.label}</Text>
-                <View style={styles.rowValueWrap}>
-                  <Text
-                    style={[styles.rowValue, !value && styles.rowValueEmpty]}
-                    numberOfLines={1}
-                  >
-                    {value || (row.options ? 'Any' : 'None')}
-                  </Text>
-                  <Text style={styles.rowChevron}>{isOpen ? '▾' : '▸'}</Text>
-                </View>
-              </Pressable>
-
-              {isOpen && (
-                <View style={styles.settingEditor}>
-                  <TextInput
-                    style={styles.settingInput}
-                    value={value}
-                    onChangeText={(text) => setValue('setting', text)}
-                    placeholder="e.g. lily pond at dawn"
-                    placeholderTextColor={colors.muted}
-                    maxLength={80}
-                    autoFocus
-                  />
-                  <View style={styles.suggestionChips}>
-                    {SETTING_SUGGESTIONS.map((suggestion) => (
-                      <Pressable
-                        key={suggestion}
-                        style={[
-                          styles.suggestionChip,
-                          value === suggestion && styles.suggestionChipActive,
-                        ]}
-                        onPress={() => setValue('setting', suggestion)}
-                      >
-                        <Text
-                          style={[
-                            styles.suggestionText,
-                            value === suggestion && styles.suggestionTextActive,
-                          ]}
-                        >
-                          {suggestion}
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </View>
-                </View>
-              )}
-            </View>
+            <Pressable
+              key={row.key}
+              style={styles.row}
+              onPress={() => openRow(row)}
+              accessibilityRole="button"
+            >
+              <Text style={styles.rowLabel}>{row.label}</Text>
+              <View style={styles.rowValueWrap}>
+                <Text
+                  style={[styles.rowValue, !value && styles.rowValueEmpty]}
+                  numberOfLines={1}
+                >
+                  {value || 'Any'}
+                </Text>
+                <Text style={styles.rowChevron}>▸</Text>
+              </View>
+            </Pressable>
           );
         })
         )}
@@ -682,10 +848,12 @@ export default function PromptBuilderScreen() {
         {/* The sheet is anchored to the bottom of its own window, so it needs its
             own keyboard avoidance: the screen's KeyboardAvoidingView cannot reach
             inside a Modal. Without this the custom field and the lower options
-            sit behind the keyboard on iOS. */}
+            sit behind the keyboard on iOS. On Android a Modal is its own
+            window, so adjustResize never reaches it - 'height' shrinks this
+            view by the keyboard height instead. */}
         <KeyboardAvoidingView
           style={styles.modalRoot}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
           <Pressable style={styles.backdrop} onPress={() => setSheet(null)}>
             {/* Stop taps inside the sheet from closing it. */}
@@ -735,6 +903,31 @@ export default function PromptBuilderScreen() {
                     keyboardDismissMode="on-drag"
                     ListHeaderComponent={
                       <View>
+                        {searchTerm === '' && favouriteOptions.length > 0 ? (
+                          <View style={styles.recentBlock}>
+                            <Text style={styles.recentLabel}>★ Favourites</Text>
+                            {favouriteOptions.map((value) => {
+                              const selected = activeSheet.value === value;
+                              return (
+                                <Pressable
+                                  key={value}
+                                  style={[styles.optionRow, selected && styles.optionRowActive]}
+                                  onPress={() => {
+                                    activeSheet.pick(value);
+                                    setSheet(null);
+                                  }}
+                                >
+                                  <Text
+                                    style={[styles.optionText, selected && styles.optionTextActive]}
+                                  >
+                                    {value}
+                                  </Text>
+                                  {selected && <Text style={styles.optionCheck}>✓</Text>}
+                                </Pressable>
+                              );
+                            })}
+                          </View>
+                        ) : null}
                         {searchTerm === '' && recentValues.length > 0 ? (
                           <View style={styles.recentBlock}>
                             <Text style={styles.recentLabel}>Recent</Text>
@@ -770,19 +963,49 @@ export default function PromptBuilderScreen() {
                     }
                     renderItem={({ item }) => {
                       const selected = activeSheet.value === item;
+                      const pinned = pinBank ? isPinned(pins, pinBank, item) : false;
                       return (
-                        <Pressable
-                          style={[styles.optionRow, selected && styles.optionRowActive]}
-                          onPress={() => {
-                            activeSheet.pick(item);
-                            setSheet(null);
-                          }}
-                        >
-                          <Text style={[styles.optionText, selected && styles.optionTextActive]}>
-                            {item}
-                          </Text>
-                          {selected && <Text style={styles.optionCheck}>✓</Text>}
-                        </Pressable>
+                        // The row is a View holding two buttons: the label picks
+                        // the value, the star only pins it. Keeping them apart
+                        // means a star tap can never choose the option.
+                        <View style={[styles.optionRow, selected && styles.optionRowActive]}>
+                          <Pressable
+                            style={styles.optionPick}
+                            onPress={() => {
+                              activeSheet.pick(item);
+                              setSheet(null);
+                            }}
+                            accessibilityRole="button"
+                          >
+                            <Text
+                              style={[styles.optionText, selected && styles.optionTextActive]}
+                            >
+                              {item}
+                            </Text>
+                            {selected && <Text style={styles.optionCheck}>✓</Text>}
+                          </Pressable>
+                          {pinBank && (
+                            <Pressable
+                              style={styles.optionStar}
+                              onPress={() => toggleOptionPin(item)}
+                              hitSlop={8}
+                              accessibilityRole="button"
+                              accessibilityLabel={
+                                pinned ? `Unpin ${item}` : `Pin ${item} as a favourite`
+                              }
+                              accessibilityState={{ selected: pinned }}
+                            >
+                              <Text
+                                style={[
+                                  styles.optionStarText,
+                                  pinned && styles.optionStarTextOn,
+                                ]}
+                              >
+                                {pinned ? '★' : '☆'}
+                              </Text>
+                            </Pressable>
+                          )}
+                        </View>
                       );
                     }}
                   />
@@ -806,7 +1029,7 @@ export default function PromptBuilderScreen() {
       >
         <KeyboardAvoidingView
           style={styles.modalRoot}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
           <Pressable
             style={styles.backdrop}
@@ -880,6 +1103,9 @@ export default function PromptBuilderScreen() {
                   <Pressable style={styles.optionRow} onPress={startSaveRecipe}>
                     <Text style={styles.optionText}>Save what I have chosen…</Text>
                   </Pressable>
+                  <Pressable style={styles.optionRow} onPress={importRecipeFile}>
+                    <Text style={styles.optionText}>Import a recipe (.json)…</Text>
+                  </Pressable>
                   <FlatList
                     data={displayOrder.map((index) => allRecipes[index])}
                     keyExtractor={(item) => item.name}
@@ -932,6 +1158,15 @@ export default function PromptBuilderScreen() {
                             ) : null}
                             {mine ? <Text style={styles.recipeMine}>Yours</Text> : null}
                           </Pressable>
+                          <Pressable
+                            style={styles.recipeDelete}
+                            onPress={() => exportRecipe(item)}
+                            hitSlop={8}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Export ${item.name}`}
+                          >
+                            <Text style={styles.recipeExportText}>{'\u21EA'}</Text>
+                          </Pressable>
                           {mine && (
                             <Pressable
                               style={styles.recipeDelete}
@@ -953,6 +1188,16 @@ export default function PromptBuilderScreen() {
           </Pressable>
         </KeyboardAvoidingView>
       </Modal>
+
+      <SessionSheet
+        visible={sessionsOpen}
+        onClose={() => setSessionsOpen(false)}
+        sessions={sessions}
+        nameHint={defaultSessionName({ ...selection, prompt: preview })}
+        onSave={saveCurrentSession}
+        onLoad={loadSession}
+        onDelete={removeSession}
+      />
 
     </KeyboardAvoidingView>
   );
@@ -984,10 +1229,7 @@ const styles = themedStyles(() => ({
     paddingVertical: 14,
     marginBottom: spacing.sm,
   },
-  rowOpen: {
-    borderColor: colors.accent,
-  },
-  // A recipe being active (not the row's open state) gets the same accent ring,
+  // A recipe being active gets the accent ring,
   // so the Recipes row reads as "in use" at a glance.
   rowActive: {
     borderColor: colors.accent,
@@ -1019,18 +1261,6 @@ const styles = themedStyles(() => ({
     fontSize: 13,
     fontWeight: '700',
     marginLeft: spacing.sm,
-  },
-  settingEditor: {
-    marginBottom: spacing.sm,
-  },
-  settingInput: {
-    backgroundColor: colors.card,
-    borderColor: colors.controlBorder,
-    borderWidth: 1,
-    borderRadius: radii.md,
-    color: colors.text,
-    fontSize: 15,
-    padding: spacing.md,
   },
   suggestionChips: {
     flexDirection: 'row',
@@ -1311,6 +1541,25 @@ const styles = themedStyles(() => ({
     fontSize: 15,
     fontWeight: '800',
   },
+  // The pin star sits at the end of every option row; the label beside it is
+  // its own pressable so starring never picks the value.
+  optionPick: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  optionStar: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  optionStarText: {
+    color: colors.muted,
+    fontSize: 18,
+  },
+  optionStarTextOn: {
+    color: colors.warn,
+  },
   recipeIntro: {
     color: colors.muted,
     fontSize: 12,
@@ -1369,6 +1618,11 @@ const styles = themedStyles(() => ({
   },
   recipeDeleteText: {
     color: colors.danger,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  recipeExportText: {
+    color: colors.muted,
     fontSize: 16,
     fontWeight: '700',
   },

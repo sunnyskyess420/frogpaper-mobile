@@ -1,6 +1,6 @@
 // Gallery - grid of wallpapers from the phone's own store (default) or the
-// server. Search, sort, a favourites filter, upload, import-from-SD, and a
-// long-press action sheet (set wallpaper / star / save / share / delete).
+// server. Search, sort, a favourites filter, tags, upload, import-from-SD, and a
+// long-press action sheet (set wallpaper / star / tag / save / share / delete).
 //
 // Delete is undoable for a few seconds, and the grid renders cached thumbnails
 // so it stays light with a large collection.
@@ -9,9 +9,12 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   RefreshControl,
+  ScrollView,
   Text,
   TextInput,
   View,
@@ -31,11 +34,40 @@ import {
   saveLocalImage,
 } from '../services/localGallery';
 import { favoriteImageSet, toggleImageFavorite } from '../services/imageFavorites';
+import {
+  MAX_TAG_LENGTH,
+  forgetImages,
+  forgetTag,
+  imagesWithTag,
+  loadTagMap,
+  makeTagSheet,
+  pruneTags,
+  sheetAddTag,
+  sheetRemoveTag,
+  tagImageList,
+  tagSummary,
+  tagsFor,
+} from '../services/imageTags';
 import { capabilities, setAsWallpaper } from '../services/deviceMedia';
 import { saveWallpaper } from '../services/saveTarget';
 import { shareWallpaper } from '../services/share';
 import { getThumbnailUri } from '../services/thumbnails';
 import { loadGalleryPrefs, saveGalleryPrefs } from '../services/galleryPrefs';
+import {
+  BUCKETS,
+  BUCKET_LABELS,
+  RATIO_FILTERS,
+  RATIO_IDS,
+  bucketOf,
+  matchesFilters,
+  ratioOf,
+} from '../services/galleryFilters';
+import {
+  ensureDimensions,
+  getDimensions,
+  subscribeDimensions,
+} from '../services/galleryDimensions';
+import { exportImages, pickExportFolder } from '../services/bulkExport';
 import { hasSeenTip, markTipSeen } from '../services/coachTips';
 import { shuffleWallpaperOnce } from '../services/shuffle';
 import WallpaperImage from '../components/WallpaperImage';
@@ -98,7 +130,20 @@ export default function GalleryScreen() {
   const [query, setQuery] = useState('');
   const [sortBy, setSortBy] = useState('newest');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
+  // Source bucket (all/generated/manual/styled) and aspect-ratio filters -
+  // the phone port of the desktop's Gallery/Styled/Manual + ratio views.
+  const [bucket, setBucket] = useState('all');
+  const [ratio, setRatio] = useState('all');
+  // Bumped whenever the dimension cache lands a new probe result.
+  const [dimsTick, setDimsTick] = useState(0);
   const [favSet, setFavSet] = useState(() => new Set());
+  // Tags: filename -> [tag], loaded with the list and filtered client-side.
+  const [tagMap, setTagMap] = useState({});
+  const [tagFilter, setTagFilter] = useState('');
+  // The tag sheet: { names, tags, added, removed, draft } or null.
+  const [tagSheet, setTagSheet] = useState(null);
+  // The manage-tags sheet: every tag with its count and a delete-everywhere.
+  const [tagManageOpen, setTagManageOpen] = useState(false);
   // Cached grid thumbnails, keyed by filename.
   const [thumbs, setThumbs] = useState({});
   const thumbsCacheRef = useRef({});
@@ -106,6 +151,15 @@ export default function GalleryScreen() {
   const [sheetItem, setSheetItem] = useState(null);
   // Feedback for set/save/share (the bottom bar).
   const [notice, setNotice] = useState(null);
+  // Success notices are confirmations, not alarms - they fade on their own.
+  // Errors stay until tapped so a real problem is not missed.
+  useEffect(() => {
+    if (!notice || notice.kind === 'error') {
+      return undefined;
+    }
+    const timer = setTimeout(() => setNotice(null), 5000);
+    return () => clearTimeout(timer);
+  }, [notice]);
   // Undoable delete: the tile is hidden, an Undo bar shows, the file is really
   // removed after UNDO_MS unless undone.
   const [undo, setUndo] = useState(null);
@@ -116,6 +170,10 @@ export default function GalleryScreen() {
   const [tipVisible, setTipVisible] = useState(false);
   const [shuffleBusy, setShuffleBusy] = useState(false);
   const prefsReady = useRef(false);
+  // Scroll-to-top: the list ref plus whether the owner has scrolled far enough
+  // for the floating button to be worth showing.
+  const listRef = useRef(null);
+  const [showScrollTop, setShowScrollTop] = useState(false);
   // Selection mode for bulk actions.
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState(() => new Set());
@@ -140,6 +198,12 @@ export default function GalleryScreen() {
       // stars are optional
     }
 
+    try {
+      setTagMap(await loadTagMap());
+    } catch (err) {
+      // tags are optional
+    }
+
     const current = await getGallerySource();
     setSource(current);
 
@@ -148,6 +212,12 @@ export default function GalleryScreen() {
       const locals = await listLocalImages();
       setImages(locals);
       setTotal(locals.length);
+      // The phone list is complete, so tags for files that are gone can go too.
+      try {
+        setTagMap(await pruneTags(locals.map((img) => img.filename)));
+      } catch (err) {
+        // tags are optional
+      }
       setStaleList(null);
       setLoading(false);
       setRefreshing(false);
@@ -201,6 +271,9 @@ export default function GalleryScreen() {
         setSortBy(prefs.sortBy);
         setFavoritesOnly(!!prefs.favoritesOnly);
         setCaptionMode(prefs.captionMode);
+        setBucket(prefs.bucket);
+        setRatio(prefs.ratio);
+        setTagFilter(typeof prefs.tag === 'string' ? prefs.tag : '');
         prefsReady.current = true;
       })
       .catch(() => {
@@ -222,8 +295,10 @@ export default function GalleryScreen() {
     if (!prefsReady.current) {
       return;
     }
-    saveGalleryPrefs({ sortBy, favoritesOnly, captionMode });
-  }, [sortBy, favoritesOnly, captionMode]);
+    saveGalleryPrefs({ sortBy, favoritesOnly, captionMode, bucket, ratio, tag: tagFilter });
+  }, [sortBy, favoritesOnly, captionMode, bucket, ratio, tagFilter]);
+
+  useEffect(() => subscribeDimensions(() => setDimsTick((tick) => tick + 1)), []);
 
   // Build simple cached thumbnails for the phone gallery, one at a time so the
   // screen never stalls. Cached across launches in the cache directory.
@@ -266,6 +341,12 @@ export default function GalleryScreen() {
     [source]
   );
 
+  // Probe image dimensions in the background so the ratio filter has real
+  // pixel sizes to work with; each landed result re-renders the counts.
+  useEffect(() => {
+    ensureDimensions(images, sourceUri);
+  }, [images, sourceUri]);
+
   // ---- Delete (undoable) ---------------------------------------------------
   const commitDelete = useCallback(
     async (item) => {
@@ -290,6 +371,12 @@ export default function GalleryScreen() {
         }
         setImages((prev) => prev.filter((img) => img.filename !== item.filename));
         setTotal((prev) => Math.max(0, prev - 1));
+        try {
+          const { map } = await forgetImages([item.filename]);
+          setTagMap(map);
+        } catch (err) {
+          // tags are optional
+        }
       } catch (err) {
         setNotice({ kind: 'error', text: err.message || 'Delete failed.' });
         restore();
@@ -392,6 +479,12 @@ export default function GalleryScreen() {
             }
             setImages((prev) => prev.filter((img) => !names.has(img.filename)));
             setTotal((prev) => Math.max(0, prev - count));
+            try {
+              const { map } = await forgetImages([...names]);
+              setTagMap(map);
+            } catch (err) {
+              // tags are optional
+            }
             setSelected(new Set());
             setSelectMode(false);
             setBusy(false);
@@ -428,6 +521,72 @@ export default function GalleryScreen() {
     setBusy(false);
   };
 
+  // ---- Bulk export (M-16) ---------------------------------------------------
+  // Original bytes or a centred 9:16 crop, written to a folder the owner picks
+  // (SAF on Android) or the photo library elsewhere. The folder is chosen
+  // BEFORE anything is written, so backing out leaves no partial files.
+  const runExport = async (mode) => {
+    const count = selectedItems.length;
+    if (count === 0) {
+      return;
+    }
+    setBusy(true);
+    setNotice(null);
+    try {
+      let destination;
+      if (Platform.OS === 'android') {
+        const folder = await pickExportFolder();
+        if (folder.cancelled) {
+          setNotice({ kind: 'ok', text: 'Export cancelled - nothing was written.' });
+          return;
+        }
+        destination = { kind: 'saf', uri: folder.uri, name: folder.name };
+      } else {
+        destination = { kind: 'gallery' };
+      }
+      const items = selectedItems.map((item) => ({
+        filename: item.filename,
+        uri: sourceUri(item),
+      }));
+      const result = await exportImages(items, { mode, destination });
+      const parts = [];
+      if (result.exported.length > 0) {
+        parts.push(`Exported ${result.exported.length} of ${count}.`);
+      }
+      if (result.failed.length > 0) {
+        parts.push(`${result.failed.length} failed (${result.failed[0].message})`);
+      }
+      setNotice({
+        kind: result.failed.length > 0 ? 'error' : 'ok',
+        text: parts.join(' ') || 'Nothing exported.',
+      });
+      if (result.exported.length === count) {
+        setSelected(new Set());
+        setSelectMode(false);
+      }
+    } catch (err) {
+      setNotice({ kind: 'error', text: (err && err.message) || 'Export failed.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const bulkExport = () => {
+    const count = selectedItems.length;
+    if (count === 0) {
+      return;
+    }
+    Alert.alert(
+      'Export wallpapers',
+      `Export ${count} wallpaper${count === 1 ? '' : 's'} - original size or a centred 9:16 crop?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Original', onPress: () => runExport('original') },
+        { text: '9:16 crop', onPress: () => runExport('portrait') },
+      ]
+    );
+  };
+
   // ---- Shuffle now --------------------------------------------------------
   const shuffleNow = async () => {
     if (shuffleBusy) {
@@ -436,7 +595,12 @@ export default function GalleryScreen() {
     setShuffleBusy(true);
     setNotice(null);
     try {
-      const result = await shuffleWallpaperOnce();
+      // Shuffle honours the view: only the wallpapers actually on screen -
+      // every active filter (tag pill, bucket, ratio, search, favourites) -
+      // can be picked.
+      const result = await shuffleWallpaperOnce({
+        onlyFilenames: visible.map((img) => img.filename),
+      });
       setNotice({ kind: result.ok ? 'ok' : 'error', text: result.message });
     } catch (err) {
       setNotice({
@@ -456,6 +620,10 @@ export default function GalleryScreen() {
     }
     setNotice(null);
     try {
+      if (action === 'tag') {
+        openTagSheet([item.filename]);
+        return;
+      }
       if (action === 'set') {
         const result = await setAsWallpaper(sourceUri(item));
         setNotice(
@@ -549,8 +717,13 @@ export default function GalleryScreen() {
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
     let list = images.filter((img) => !hidden.has(img.filename));
+    list = list.filter((img) => matchesFilters(img, { bucket, ratio }, getDimensions));
     if (favoritesOnly) {
       list = list.filter((img) => favSet.has(img.filename));
+    }
+    if (tagFilter) {
+      const tagged = new Set(imagesWithTag(tagMap, tagFilter));
+      list = list.filter((img) => tagged.has(img.filename));
     }
     if (needle) {
       list = list.filter((img) => {
@@ -573,9 +746,148 @@ export default function GalleryScreen() {
       sorted.sort((a, b) => stampOf(b) - stampOf(a));
     }
     return sorted;
-  }, [images, query, sortBy, favoritesOnly, favSet, hidden]);
+  }, [images, query, sortBy, favoritesOnly, favSet, hidden, tagFilter, tagMap, bucket, ratio, dimsTick]);
 
-  const filtersActive = favoritesOnly || query.trim().length > 0;
+  const filtersActive =
+    favoritesOnly ||
+    query.trim().length > 0 ||
+    !!tagFilter ||
+    bucket !== 'all' ||
+    ratio !== 'all';
+
+  // ---- Tags ---------------------------------------------------------------
+  // The chips above the grid: every tag with how many pictures carry it.
+  const tagChips = useMemo(() => tagSummary(tagMap), [tagMap]);
+
+  // Chip counts over the visible (non-hidden) set. Ratio counts only include
+  // images whose dimensions have been probed so far - they grow as the
+  // background probing lands.
+  const bucketCounts = useMemo(() => {
+    const counts = { all: 0, generated: 0, manual: 0, styled: 0 };
+    images.forEach((img) => {
+      if (hidden.has(img.filename)) {
+        return;
+      }
+      counts.all += 1;
+      counts[bucketOf(img)] += 1;
+    });
+    return counts;
+  }, [images, hidden]);
+
+  const ratioCounts = useMemo(() => {
+    const counts = { all: 0, '16:9': 0, '9:16': 0, '1:1': 0 };
+    images.forEach((img) => {
+      if (hidden.has(img.filename)) {
+        return;
+      }
+      counts.all += 1;
+      const dims = getDimensions(img.filename);
+      const found = dims ? ratioOf(dims.width, dims.height) : null;
+      if (found) {
+        counts[found] += 1;
+      }
+    });
+    return counts;
+    // dimsTick re-runs this when probes land.
+  }, [images, hidden, dimsTick]);
+
+  // Open the tag sheet for one picture or the whole selection. With several
+  // pictures only the tags they all share are listed, so "Done" never strips a
+  // tag the owner could not see.
+  const openTagSheet = useCallback(
+    (names) => {
+      const unique = [...new Set((names || []).filter(Boolean))];
+      if (unique.length === 0) {
+        return;
+      }
+      const first = tagsFor(tagMap, unique[0]);
+      const shared =
+        unique.length === 1
+          ? first
+          : first.filter((tag) => unique.every((name) => tagsFor(tagMap, name).includes(tag)));
+      setTagSheet(makeTagSheet(unique, shared));
+    },
+    [tagMap]
+  );
+
+  const addSheetTag = useCallback((raw) => {
+    setTagSheet((prev) => sheetAddTag(prev, raw));
+  }, []);
+
+  const dropSheetTag = useCallback((tag) => {
+    setTagSheet((prev) => sheetRemoveTag(prev, tag));
+  }, []);
+
+  const saveTagSheet = useCallback(async () => {
+    let sheet = tagSheet;
+    if (!sheet) {
+      return;
+    }
+    // A tag still sitting in the field counts: Done commits it too, so typing
+    // a name and tapping Done can never silently save nothing.
+    if (sheet.draft && sheet.draft.trim()) {
+      sheet = sheetAddTag(sheet);
+    }
+    setTagSheet(null);
+    try {
+      for (const tag of sheet.added) {
+        await tagImageList(sheet.names, tag, 'add');
+      }
+      for (const tag of sheet.removed) {
+        await tagImageList(sheet.names, tag, 'remove');
+      }
+      setTagMap(await loadTagMap());
+      if (tagFilter && sheet.removed.includes(tagFilter)) {
+        setTagFilter('');
+      }
+      setNotice({
+        kind: 'ok',
+        text:
+          sheet.names.length > 1
+            ? `Tags saved on ${sheet.names.length} wallpapers.`
+            : 'Tags saved.',
+      });
+    } catch (err) {
+      setNotice({ kind: 'error', text: 'Could not save those tags.' });
+    }
+  }, [tagSheet, tagFilter]);
+
+  // The tag manager's delete: untag every picture carrying the tag, with a
+  // confirm first. If the deleted tag was the active filter, clear it so the
+  // grid does not stay empty.
+  const deleteTagEverywhere = useCallback(
+    (tag) => {
+      Alert.alert(
+        `Delete tag "${tag}"?`,
+        'This removes the tag from every wallpaper that has it. The pictures themselves are not touched.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Delete tag',
+            style: 'destructive',
+            onPress: async () => {
+              try {
+                const result = await forgetTag(tag);
+                setTagMap(await loadTagMap());
+                if (tagFilter === tag) {
+                  setTagFilter('');
+                }
+                setNotice({
+                  kind: 'ok',
+                  text: result.changed
+                    ? `Tag "${tag}" removed from ${result.count} wallpaper${result.count === 1 ? '' : 's'}.`
+                    : `Tag "${tag}" is already gone.`,
+                });
+              } catch (err) {
+                setNotice({ kind: 'error', text: 'Could not delete that tag.' });
+              }
+            },
+          },
+        ]
+      );
+    },
+    [tagFilter]
+  );
 
   const renderItem = ({ item }) => {
     const isFav = favSet.has(item.filename);
@@ -649,10 +961,15 @@ export default function GalleryScreen() {
   return (
     <View style={styles.screen}>
       <FlatList
+        ref={listRef}
         data={visible}
         keyExtractor={(item) => item.filename}
         renderItem={renderItem}
         numColumns={2}
+        onScroll={(event) =>
+          setShowScrollTop(event.nativeEvent.contentOffset.y > 600)
+        }
+        scrollEventThrottle={200}
         columnWrapperStyle={styles.row}
         contentContainerStyle={[
           styles.listContent,
@@ -750,6 +1067,46 @@ export default function GalleryScreen() {
                     );
                   })}
                 </View>
+                <View style={styles.sortRow}>
+                  {BUCKETS.map((id) => {
+                    const active = bucket === id;
+                    return (
+                      <Pressable
+                        key={id}
+                        style={[styles.sortChip, active && styles.sortChipActive]}
+                        onPress={() => setBucket(id)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                      >
+                        <Text style={[styles.sortChipText, active && styles.sortChipTextActive]}>
+                          {BUCKET_LABELS[id]} {bucketCounts[id]}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <View style={styles.sortRow}>
+                  {[{ id: 'all', label: 'Any ratio' }, ...RATIO_IDS.map((id) => ({ id, label: RATIO_FILTERS[id].label }))].map(
+                    (option) => {
+                      const active = ratio === option.id;
+                      return (
+                        <Pressable
+                          key={option.id}
+                          style={[styles.sortChip, active && styles.sortChipActive]}
+                          onPress={() => setRatio(option.id)}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: active }}
+                        >
+                          <Text style={[styles.sortChipText, active && styles.sortChipTextActive]}>
+                            {option.id === 'all'
+                              ? option.label
+                              : `${option.label} ${ratioCounts[option.id]}`}
+                          </Text>
+                        </Pressable>
+                      );
+                    }
+                  )}
+                </View>
                 <Pressable
                   style={[styles.favToggle, favoritesOnly && styles.favToggleActive]}
                   onPress={() => setFavoritesOnly((prev) => !prev)}
@@ -762,28 +1119,84 @@ export default function GalleryScreen() {
                     {favoritesOnly ? '\u2605 Showing favourites only' : '\u2606 Show favourites only'}
                   </Text>
                 </Pressable>
+                {tagChips.length > 0 && (
+                  <View style={styles.tagRow}>
+                    {tagChips.slice(0, 8).map(({ tag, count }) => {
+                      const active = tagFilter === tag;
+                      return (
+                        <Pressable
+                          key={tag}
+                          style={[styles.tagChip, active && styles.tagChipActive]}
+                          onPress={() => setTagFilter(active ? '' : tag)}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: active }}
+                          accessibilityLabel={`Tag ${tag}, ${count} wallpaper${count === 1 ? '' : 's'}`}
+                        >
+                          <Text style={[styles.tagChipText, active && styles.tagChipTextActive]}>
+                            {tag} {count}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                    {tagFilter ? (
+                      <Pressable style={styles.tagClear} onPress={() => setTagFilter('')}>
+                        <Text style={styles.tagClearText}>Clear</Text>
+                      </Pressable>
+                    ) : null}
+                    <Pressable
+                      style={styles.tagClear}
+                      onPress={() => setTagManageOpen(true)}
+                      accessibilityRole="button"
+                      accessibilityLabel="Manage tags"
+                    >
+                      <Text style={styles.tagClearText}>Manage</Text>
+                    </Pressable>
+                  </View>
+                )}
                 <View style={styles.toolRow}>
-                  <Pressable
-                    style={styles.toolChip}
-                    onPress={() => setCaptionMode((mode) => (mode === 'name' ? 'prompt' : 'name'))}
-                  >
-                    <Text style={styles.toolChipText}>
-                      {captionMode === 'name' ? 'Show prompt' : 'Show name'}
-                    </Text>
-                  </Pressable>
-                  <Pressable style={styles.toolChip} onPress={shuffleNow} disabled={shuffleBusy}>
-                    <Text style={styles.toolChipText}>
-                      {shuffleBusy ? 'Shuffling...' : 'Shuffle'}
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    style={[styles.toolChip, selectMode && styles.toolChipActive]}
-                    onPress={toggleSelectMode}
-                  >
-                    <Text style={[styles.toolChipText, selectMode && styles.toolChipTextActive]}>
-                      {selectMode ? 'Done' : 'Select'}
-                    </Text>
-                  </Pressable>
+                  <View style={styles.toolGroup}>
+                    <Pressable
+                      style={styles.toolChip}
+                      onPress={() => setCaptionMode((mode) => (mode === 'name' ? 'prompt' : 'name'))}
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        captionMode === 'name'
+                          ? 'Thumbnails show filenames. Tap to show prompts instead.'
+                          : 'Thumbnails show prompts. Tap to show filenames instead.'
+                      }
+                    >
+                      <Text style={styles.toolChipText}>
+                        {captionMode === 'name' ? 'Labels: names' : 'Labels: prompts'}
+                      </Text>
+                    </Pressable>
+                  </View>
+                  <View style={styles.toolGroup}>
+                    <Pressable
+                      style={styles.toolChip}
+                      onPress={shuffleNow}
+                      disabled={shuffleBusy}
+                      accessibilityRole="button"
+                      accessibilityLabel="Pick a random wallpaper from the pictures currently shown and set it"
+                    >
+                      <Text style={styles.toolChipText}>
+                        {shuffleBusy ? 'Picking…' : '🎲 Random wallpaper'}
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      style={[styles.toolChip, selectMode && styles.toolChipActive]}
+                      onPress={toggleSelectMode}
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        selectMode
+                          ? 'Leave selection mode'
+                          : 'Select several wallpapers to tag, save, export or delete them'
+                      }
+                    >
+                      <Text style={[styles.toolChipText, selectMode && styles.toolChipTextActive]}>
+                        {selectMode ? 'Done' : 'Select several'}
+                      </Text>
+                    </Pressable>
+                  </View>
                 </View>
               </>
             )}
@@ -844,9 +1257,11 @@ export default function GalleryScreen() {
             <View style={styles.emptyCard}>
               <Text style={styles.emptyTitle}>No matches</Text>
               <Text style={styles.emptyText}>
-                {favoritesOnly
-                  ? 'Nothing here is starred yet. Tap the \u2606 on a wallpaper to star it.'
-                  : 'No wallpaper matches that search. Try a word from the picture or its prompt.'}
+                {tagFilter
+                  ? `No wallpaper is tagged "${tagFilter}". Clear the tag filter to see everything.`
+                  : favoritesOnly
+                    ? 'Nothing here is starred yet. Tap the \u2606 on a wallpaper to star it.'
+                    : 'No wallpaper matches that search. Try a word from the picture or its prompt.'}
               </Text>
             </View>
           ) : phoneMode ? (
@@ -877,7 +1292,7 @@ export default function GalleryScreen() {
         onRequestClose={() => setSheetItem(null)}
       >
         <Pressable style={styles.sheetBackdrop} onPress={() => setSheetItem(null)}>
-          <View style={styles.sheet}>
+          <View style={[styles.sheet, { paddingBottom: insets.bottom + spacing.md }]}>
             <Text style={styles.sheetTitle} numberOfLines={1}>
               {sheetItem ? sheetItem.filename : ''}
             </Text>
@@ -892,6 +1307,9 @@ export default function GalleryScreen() {
                   ? '\u2605 Remove from favourites'
                   : '\u2606 Add to favourites'}
               </Text>
+            </Pressable>
+            <Pressable style={styles.sheetRow} onPress={() => runSheetAction('tag')}>
+              <Text style={styles.sheetRowText}>Tag this wallpaper</Text>
             </Pressable>
             <Pressable style={styles.sheetRow} onPress={() => runSheetAction('save')}>
               <Text style={styles.sheetRowText}>Save to device</Text>
@@ -909,9 +1327,141 @@ export default function GalleryScreen() {
         </Pressable>
       </Modal>
 
+      {/* Tag sheet: edit the tags of one picture or the current selection. */}
+      <Modal
+        visible={tagSheet !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setTagSheet(null)}
+      >
+        <KeyboardAvoidingView
+          style={styles.modalRoot}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
+          <Pressable style={styles.sheetBackdrop} onPress={() => setTagSheet(null)}>
+            {/* Stop taps inside the sheet from closing it. */}
+            <Pressable
+              style={[styles.tagSheet, { paddingBottom: insets.bottom + spacing.md }]}
+              onPress={() => {}}
+            >
+            <Text style={styles.tagSheetTitle}>
+              {tagSheet && tagSheet.names.length > 1
+                ? `Tags for ${tagSheet.names.length} wallpapers`
+                : 'Tags for this wallpaper'}
+            </Text>
+            <View style={styles.tagWrap}>
+              {tagSheet && tagSheet.tags.length === 0 ? (
+                <Text style={styles.tagEmpty}>No tags yet. Type one below.</Text>
+              ) : null}
+              {tagSheet
+                ? tagSheet.tags.map((tag) => (
+                    <Pressable
+                      key={tag}
+                      style={styles.tagPill}
+                      onPress={() => dropSheetTag(tag)}
+                      accessibilityLabel={`Remove tag ${tag}`}
+                    >
+                      <Text style={styles.tagPillText}>{tag + ' \u00d7'}</Text>
+                    </Pressable>
+                  ))
+                : null}
+            </View>
+            <View style={styles.tagInputRow}>
+              <TextInput
+                style={styles.tagInput}
+                value={tagSheet ? tagSheet.draft : ''}
+                onChangeText={(text) =>
+                  setTagSheet((prev) => (prev ? { ...prev, draft: text } : prev))
+                }
+                placeholder="Add a tag, e.g. night"
+                placeholderTextColor={colors.muted}
+                autoCapitalize="none"
+                autoCorrect={false}
+                maxLength={MAX_TAG_LENGTH}
+                returnKeyType="done"
+                onSubmitEditing={() => addSheetTag()}
+              />
+              <Pressable style={styles.tagAddButton} onPress={() => addSheetTag()}>
+                <Text style={styles.tagAddText}>Add</Text>
+              </Pressable>
+            </View>
+            {tagSheet && tagChips.some(({ tag }) => !tagSheet.tags.includes(tag)) ? (
+              <View style={styles.tagWrap}>
+                {tagChips
+                  .filter(({ tag }) => !tagSheet.tags.includes(tag))
+                  .slice(0, 6)
+                  .map(({ tag, count }) => (
+                    <Pressable key={tag} style={styles.tagChip} onPress={() => addSheetTag(tag)}>
+                      <Text style={styles.tagChipText}>
+                        {tag} {count}
+                      </Text>
+                    </Pressable>
+                  ))}
+              </View>
+            ) : null}
+            <View style={styles.tagSheetActions}>
+              <Pressable style={styles.tagSaveButton} onPress={saveTagSheet}>
+                <Text style={styles.tagSaveText}>Done</Text>
+              </Pressable>
+              <Pressable style={styles.tagCancel} onPress={() => setTagSheet(null)}>
+                <Text style={styles.sheetCancelText}>Cancel</Text>
+              </Pressable>
+            </View>
+            </Pressable>
+          </Pressable>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Manage tags: every tag with its count; delete removes it everywhere. */}
+      <Modal
+        visible={tagManageOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setTagManageOpen(false)}
+      >
+        <Pressable style={styles.sheetBackdrop} onPress={() => setTagManageOpen(false)}>
+          <Pressable
+            style={[styles.tagSheet, { paddingBottom: insets.bottom + spacing.md }]}
+            onPress={() => {}}
+          >
+            <Text style={styles.tagSheetTitle}>Tags</Text>
+            <Text style={styles.tagEmpty}>
+              Every tag on this phone, most used first. The × removes the tag
+              from every wallpaper that has it - the pictures are not touched.
+            </Text>
+            <ScrollView style={styles.tagManageList}>
+              {tagChips.length === 0 ? (
+                <Text style={styles.tagEmpty}>No tags yet.</Text>
+              ) : (
+                tagChips.map(({ tag, count }) => (
+                  <View key={tag} style={styles.tagManageRow}>
+                    <Text style={styles.tagManageName} numberOfLines={1}>
+                      {tag}
+                    </Text>
+                    <Text style={styles.tagManageCount}>{count}</Text>
+                    <Pressable
+                      style={styles.tagManageDelete}
+                      onPress={() => deleteTagEverywhere(tag)}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Delete tag ${tag} everywhere`}
+                    >
+                      <Text style={styles.tagManageDeleteText}>×</Text>
+                    </Pressable>
+                  </View>
+                ))
+              )}
+            </ScrollView>
+            <Pressable style={styles.tagCancel} onPress={() => setTagManageOpen(false)}>
+              <Text style={styles.sheetCancelText}>Close</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
       {/* Bottom bar: undo takes priority, then action feedback, then load error. */}
       {selectMode ? (
-        <View style={[styles.bottomBar, styles.selectBar, { bottom: insets.bottom + spacing.md }]}>
+        <View style={[styles.bottomBar, styles.selectBar, { bottom: insets.bottom }]}>
           <Text style={styles.selectCount}>{selected.size} selected</Text>
           <View style={styles.selectActions}>
             <Pressable
@@ -920,6 +1470,20 @@ export default function GalleryScreen() {
               disabled={busy || selected.size === 0}
             >
               <Text style={styles.selectActionText}>Save</Text>
+            </Pressable>
+            <Pressable
+              style={styles.selectAction}
+              onPress={() => openTagSheet([...selected])}
+              disabled={busy || selected.size === 0}
+            >
+              <Text style={styles.selectActionText}>🏷 Tag</Text>
+            </Pressable>
+            <Pressable
+              style={styles.selectAction}
+              onPress={bulkExport}
+              disabled={busy || selected.size === 0}
+            >
+              <Text style={styles.selectActionText}>Export</Text>
             </Pressable>
             <Pressable
               style={styles.selectAction}
@@ -958,6 +1522,22 @@ export default function GalleryScreen() {
         >
           <Text style={styles.errorText}>{error.text}</Text>
         </View>
+      ) : null}
+
+      {/* Back to top: appears once the grid is scrolled well past the first
+          screens, parked above the bottom bars so it never covers them. */}
+      {showScrollTop ? (
+        <Pressable
+          style={[styles.scrollTopButton, { bottom: insets.bottom + 84 }]}
+          onPress={() =>
+            listRef.current &&
+            listRef.current.scrollToOffset({ offset: 0, animated: true })
+          }
+          accessibilityRole="button"
+          accessibilityLabel="Back to top"
+        >
+          <Text style={styles.scrollTopText}>↑</Text>
+        </Pressable>
       ) : null}
     </View>
   );
@@ -1249,6 +1829,172 @@ const styles = themedStyles(() => ({
     fontSize: 15,
     fontWeight: '700',
   },
+  // Tags
+  tagRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+    marginBottom: spacing.sm,
+  },
+  tagChip: {
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 4,
+  },
+  tagChipActive: {
+    backgroundColor: colors.control,
+    borderColor: colors.accent,
+    borderWidth: 1,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 4,
+  },
+  tagChipText: {
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  tagChipTextActive: {
+    color: colors.accent,
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  tagClear: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    justifyContent: 'center',
+  },
+  tagClearText: {
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: '700',
+    textDecorationLine: 'underline',
+  },
+  tagSheet: {
+    backgroundColor: colors.card,
+    borderTopLeftRadius: radii.lg,
+    borderTopRightRadius: radii.lg,
+    padding: spacing.lg,
+    gap: spacing.sm,
+    maxHeight: '70%',
+  },
+  tagManageList: {
+    flexGrow: 0,
+  },
+  tagManageRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderTopColor: colors.border,
+    borderTopWidth: 1,
+  },
+  tagManageName: {
+    color: colors.text,
+    fontSize: 15,
+    fontWeight: '700',
+    flex: 1,
+    marginRight: spacing.sm,
+  },
+  tagManageCount: {
+    color: colors.muted,
+    fontSize: 12,
+    marginRight: spacing.sm,
+  },
+  tagManageDelete: {
+    paddingHorizontal: spacing.xs,
+    paddingVertical: spacing.xs,
+  },
+  tagManageDeleteText: {
+    color: colors.danger,
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  modalRoot: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  tagSheetTitle: {
+    color: colors.text,
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  tagWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  tagEmpty: {
+    color: colors.muted,
+    fontSize: 12,
+  },
+  tagPill: {
+    backgroundColor: colors.control,
+    borderColor: colors.accent,
+    borderWidth: 1,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 5,
+  },
+  tagPillText: {
+    color: colors.accent,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  tagInputRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  tagInput: {
+    flex: 1,
+    backgroundColor: colors.bg,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radii.sm,
+    color: colors.text,
+    fontSize: 15,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 10,
+  },
+  tagAddButton: {
+    backgroundColor: colors.accent,
+    borderRadius: radii.sm,
+    paddingHorizontal: spacing.md,
+    justifyContent: 'center',
+  },
+  tagAddText: {
+    color: colors.bg,
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  tagSheetActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  tagSaveButton: {
+    flex: 1,
+    backgroundColor: colors.accent,
+    borderRadius: radii.sm,
+    paddingVertical: 13,
+    alignItems: 'center',
+  },
+  tagSaveText: {
+    color: colors.bg,
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  tagCancel: {
+    flex: 1,
+    backgroundColor: colors.control,
+    borderColor: colors.controlBorder,
+    borderWidth: 1,
+    borderRadius: radii.sm,
+    paddingVertical: 13,
+    alignItems: 'center',
+  },
   // Bottom bars
   bottomBar: {
     position: 'absolute',
@@ -1334,8 +2080,15 @@ const styles = themedStyles(() => ({
   toolRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     gap: spacing.xs,
     marginBottom: spacing.sm,
+  },
+  toolGroup: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
   },
   toolChip: {
     backgroundColor: colors.control,
@@ -1381,11 +2134,45 @@ const styles = themedStyles(() => ({
     fontSize: 14,
     fontWeight: '900',
   },
-  // Selection bar
+  // Scroll-to-top floating button
+  scrollTopButton: {
+    position: 'absolute',
+    right: spacing.lg,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+  },
+  scrollTopText: {
+    color: colors.bg,
+    fontSize: 22,
+    fontWeight: '900',
+    marginTop: -2,
+  },
+  // Selection bar: docked to the screen's bottom edge (above the system nav
+  // bar via the inline `bottom` inset) instead of floating as a card, with
+  // flat text actions - the old floating box with boxed buttons inside it
+  // read as two overlapping panels.
   selectBar: {
+    left: 0,
+    right: 0,
     backgroundColor: colors.control,
     borderColor: colors.controlBorder,
-    borderWidth: 1,
+    borderTopWidth: 1,
+    borderLeftWidth: 0,
+    borderRightWidth: 0,
+    borderBottomWidth: 0,
+    borderRadius: 0,
+    borderTopLeftRadius: radii.lg,
+    borderTopRightRadius: radii.lg,
+    paddingHorizontal: spacing.lg,
   },
   selectCount: {
     color: colors.onControl,
@@ -1395,18 +2182,14 @@ const styles = themedStyles(() => ({
   },
   selectActions: {
     flexDirection: 'row',
-    gap: spacing.sm,
+    gap: spacing.lg,
   },
   selectAction: {
-    backgroundColor: colors.card,
-    borderColor: colors.controlBorder,
-    borderWidth: 1,
-    borderRadius: radii.sm,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: 9,
+    paddingHorizontal: spacing.xs,
+    paddingVertical: 8,
   },
   selectActionText: {
-    color: colors.onControl,
+    color: colors.accent,
     fontSize: 14,
     fontWeight: '700',
   },
