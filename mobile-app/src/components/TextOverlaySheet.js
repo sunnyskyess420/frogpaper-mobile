@@ -8,6 +8,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   PanResponder,
@@ -136,6 +137,8 @@ export default function TextOverlaySheet({
   ).current;
 
   function place(e) {
+    // First tap also drops the keyboard so the whole sheet is visible.
+    Keyboard.dismiss();
     const { fit: f } = latest.current;
     if (!f || !f.w || !f.h) {
       return;
@@ -194,6 +197,43 @@ export default function TextOverlaySheet({
                 returnKeyType="done"
                 onSubmitEditing={apply}
               />
+              <Text style={styles.sectionLabel}>Position</Text>
+              <View
+                style={styles.previewBox}
+                onLayout={(e) =>
+                  setBoxSize({
+                    w: e.nativeEvent.layout.width,
+                    h: e.nativeEvent.layout.height,
+                  })
+                }
+                {...placeResponder.panHandlers}
+                collapsable={false}
+              >
+                {previewUri && fit ? (
+                  <>
+                    <View
+                      pointerEvents="none"
+                      style={[
+                        styles.previewImage,
+                        { left: fit.x, top: fit.y, width: fit.w, height: fit.h },
+                      ]}
+                    >
+                      <Image source={{ uri: previewUri }} style={styles.previewImg} resizeMode="cover" />
+                    </View>
+                    <View
+                      pointerEvents="none"
+                      style={[styles.marker, { left: markerLeft - 11, top: markerTop - 11, backgroundColor: color }]}
+                    >
+                      <Text style={[styles.markerText, { color: markerGlyphColor(color) }]}>T</Text>
+                    </View>
+                  </>
+                ) : (
+                  <Text style={styles.previewHint}>
+                    {previewUri ? 'Loading preview…' : 'No preview available'}
+                  </Text>
+                )}
+              </View>
+              <Text style={styles.previewNote}>Tap or drag on the preview to place the text.</Text>
               <Text style={styles.sectionLabel}>Font</Text>
               <View style={styles.fontRow}>
                 {OVERLAY_FONTS.map((option) => {
@@ -240,43 +280,6 @@ export default function TextOverlaySheet({
                   {sizeAuto ? 'Auto' : `${fontSizeFromSlider(sizeSlider)}px`}
                 </Text>
               </View>
-              <Text style={styles.sectionLabel}>Position</Text>
-              <View
-                style={styles.previewBox}
-                onLayout={(e) =>
-                  setBoxSize({
-                    w: e.nativeEvent.layout.width,
-                    h: e.nativeEvent.layout.height,
-                  })
-                }
-                {...placeResponder.panHandlers}
-                collapsable={false}
-              >
-                {previewUri && fit ? (
-                  <>
-                    <View
-                      pointerEvents="none"
-                      style={[
-                        styles.previewImage,
-                        { left: fit.x, top: fit.y, width: fit.w, height: fit.h },
-                      ]}
-                    >
-                      <Image source={{ uri: previewUri }} style={styles.previewImg} resizeMode="cover" />
-                    </View>
-                    <View
-                      pointerEvents="none"
-                      style={[styles.marker, { left: markerLeft - 11, top: markerTop - 11, backgroundColor: color }]}
-                    >
-                      <Text style={[styles.markerText, { color: markerGlyphColor(color) }]}>T</Text>
-                    </View>
-                  </>
-                ) : (
-                  <Text style={styles.previewHint}>
-                    {previewUri ? 'Loading preview…' : 'No preview available'}
-                  </Text>
-                )}
-              </View>
-              <Text style={styles.previewNote}>Tap or drag on the preview to place the text.</Text>
             </ScrollView>
             <View style={styles.buttonRow}>
               <Pressable style={styles.secondaryButton} onPress={onClose} disabled={busy}>
