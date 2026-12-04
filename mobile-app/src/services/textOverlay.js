@@ -25,6 +25,18 @@ export const OVERLAY_POSITIONS = [
 
 export const OVERLAY_DEFAULT_POSITION = 'bottom-right';
 
+// Caption colours offered in the sheet (hex, matching the backend's
+// OVERLAY_COLORS). White is the default - it reads on almost any wallpaper.
+export const OVERLAY_COLORS = [
+  { id: '#ffffff', label: 'White' },
+  { id: '#111111', label: 'Black' },
+  { id: '#ffd54a', label: 'Yellow' },
+  { id: '#4dd0e1', label: 'Cyan' },
+  { id: '#f48fb1', label: 'Pink' },
+  { id: '#81c784', label: 'Green' },
+];
+export const OVERLAY_DEFAULT_COLOR = '#ffffff';
+
 // Filename for the styled copy: "<stem>_styled_text<ext>". The "_styled" tag
 // is what galleryFilters.bucketOf() keys on, so the copy files itself under
 // Styled without any extra bookkeeping.
@@ -83,6 +95,7 @@ export async function applyTextOverlay({
   localUri,
   text,
   position = OVERLAY_DEFAULT_POSITION,
+  color = OVERLAY_DEFAULT_COLOR,
   existingNames = [],
   meta = null,
 }) {
@@ -99,6 +112,7 @@ export async function applyTextOverlay({
       ...request,
       text: cleaned,
       position,
+      color,
     });
     const image = response && response.image;
     const data = image && image.data_base64;
@@ -137,6 +151,8 @@ export default {
   OVERLAY_DEFAULT_TEXT,
   OVERLAY_MAX_TEXT,
   OVERLAY_POSITIONS,
+  OVERLAY_COLORS,
+  OVERLAY_DEFAULT_COLOR,
   OVERLAY_DEFAULT_POSITION,
   overlayBaseName,
   uniqueOverlayName,

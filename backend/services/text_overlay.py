@@ -29,6 +29,11 @@ POSITIONS = (
 )
 DEFAULT_POSITION = "bottom-right"
 
+# Caption colours offered by the app, as hex. The backend accepts any CSS
+# colour name or #rrggbb via ImageColor, but the sheet only sends these.
+OVERLAY_COLORS = ("#ffffff", "#111111", "#ffd54a", "#4dd0e1", "#f48fb1", "#81c784")
+DEFAULT_COLOR = "#ffffff"
+
 MAX_TEXT_LENGTH = 120
 # Generous bounds: the app sends a pixel size, a hostile client could ask for
 # anything - clamp rather than trust.
@@ -85,7 +90,26 @@ def _fit_font_size(draw, text, img_width, base_size):
     return _font(MIN_FONT_SIZE), MIN_FONT_SIZE
 
 
-def render_text_overlay(image_bytes, text, position=DEFAULT_POSITION, font_size=None):
+def _color_rgb(value):
+    """CSS colour name or #rrggbb -> (r, g, b); white on anything unreadable."""
+    from PIL import ImageColor
+
+    try:
+        rgb = ImageColor.getrgb(str(value or "").strip())
+        if len(rgb) >= 3:
+            return tuple(int(c) for c in rgb[:3])
+    except Exception:  # noqa: BLE001
+        pass
+    return (255, 255, 255)
+
+
+def _luminance(rgb):
+    """Rough perceived brightness 0-255, for picking a readable outline."""
+    r, g, b = rgb
+    return int(0.299 * r + 0.587 * g + 0.114 * b)
+
+
+def render_text_overlay(image_bytes, text, position=DEFAULT_POSITION, font_size=None, color=None):
     """Draw ``text`` onto ``image_bytes`` and return the result.
 
     Returns ``(data: bytes, mime_type: str, width: int, height: int)``.
@@ -103,6 +127,7 @@ def render_text_overlay(image_bytes, text, position=DEFAULT_POSITION, font_size=
         raise ValueError(f"Text must be {MAX_TEXT_LENGTH} characters or fewer.")
     if position not in POSITIONS:
         raise ValueError(f"Unknown position '{position}'.")
+    fill_rgb = _color_rgb(color) if color else (255, 255, 255)
 
     try:
         img = Image.open(io.BytesIO(image_bytes))
@@ -155,17 +180,18 @@ def render_text_overlay(image_bytes, text, position=DEFAULT_POSITION, font_size=
     x = max(0, min(x, max(0, width - text_w)))
     y = max(0, min(y, max(0, height - text_h)))
 
-    # White fill with a dark outline: readable on light and dark wallpapers
-    # alike, which is the whole point of a watermark. stroke_width scales
-    # gently with the font so small text stays crisp.
+    # Fill in the chosen colour with an outline in the opposite brightness:
+    # readable on light and dark wallpapers alike, which is the whole point
+    # of a caption. stroke_width scales gently with the font.
+    outline_rgb = (255, 255, 255) if _luminance(fill_rgb) < 140 else (0, 0, 0)
     outline = max(1, used_size // 14)
     draw.text(
         (x, y),
         cleaned,
         font=font,
-        fill=(255, 255, 255, 255),
+        fill=fill_rgb + (255,),
         stroke_width=outline,
-        stroke_fill=(0, 0, 0, 220),
+        stroke_fill=outline_rgb + (220,),
     )
 
     out = io.BytesIO()

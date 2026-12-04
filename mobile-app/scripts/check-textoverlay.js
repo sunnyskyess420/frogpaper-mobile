@@ -116,6 +116,9 @@ async function main() {
   check('no source -> null', svc.overlayRequest({ source: 'local' }) === null);
   check('six position choices', svc.OVERLAY_POSITIONS.length === 6);
   check('default position is bottom-right', svc.OVERLAY_DEFAULT_POSITION === 'bottom-right');
+  check('six colour choices', svc.OVERLAY_COLORS.length === 6);
+  check('default colour is white', svc.OVERLAY_DEFAULT_COLOR === '#ffffff');
+  check('colours are hex', svc.OVERLAY_COLORS.every((c) => /^#[0-9a-f]{6}$/i.test(c.id)));
 
   console.log('orchestration');
   apiCalls.length = 0;
@@ -126,11 +129,12 @@ async function main() {
     filename: 'gen_1.jpg',
     text: '  Made   With\nFrogPaper  ',
     position: 'bottom-left',
+    color: '#ffd54a',
     existingNames: ['gen_1.jpg', 'gen_1_styled_text.jpg'],
     meta: { prompt: 'a frog', provider: 'pollinations' },
   });
   check('apply succeeds', ok.ok === true, JSON.stringify(ok));
-  check('api got cleaned text + position', apiCalls[0] && apiCalls[0].text === 'Made With FrogPaper' && apiCalls[0].position === 'bottom-left' && apiCalls[0].filename === 'gen_1.jpg');
+  check('api got cleaned text + position + colour', apiCalls[0] && apiCalls[0].text === 'Made With FrogPaper' && apiCalls[0].position === 'bottom-left' && apiCalls[0].color === '#ffd54a' && apiCalls[0].filename === 'gen_1.jpg');
   check('saved with deduped styled name', savedImages[0] && savedImages[0].filename === 'gen_1_styled_text-2.jpg', savedImages[0] && savedImages[0].filename);
   check('saved base64 bytes', savedImages[0] && savedImages[0].bytes === 'aGk=');
   check('meta carried over + overlay noted', savedImages[0] && savedImages[0].meta.prompt === 'a frog' && savedImages[0].meta.overlayText === 'Made With FrogPaper' && savedImages[0].meta.source === 'phone');
@@ -170,6 +174,9 @@ async function main() {
   check('gallery deep-links with openOverlay', gallerySrc.includes('openOverlay: true'));
   const sheetSrc = fs.readFileSync(path.join(ROOT, 'src/components/TextOverlaySheet.js'), 'utf8');
   check('sheet prefills the credit text', sheetSrc.includes('OVERLAY_DEFAULT_TEXT'));
+  check('sheet offers colour swatches', sheetSrc.includes('OVERLAY_COLORS') && sheetSrc.includes('colorSwatch'));
+  check('sheet passes colour to onApply', sheetSrc.includes('onApply(text, position, color)'));
+  check('api sends colour in JSON body', apiSrc.includes('color'));
 
   console.log(`\n${passes} passed, ${failures} failed`);
   process.exit(failures === 0 ? 0 : 1);

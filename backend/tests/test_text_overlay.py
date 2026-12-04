@@ -54,6 +54,13 @@ def main():
     other, _, _, _ = to.render_text_overlay(src, "Made With FrogPaper", position="top-left")
     check("position changes output", data != other)
 
+    # Different colours produce different pixels; junk colour falls back to
+    # white (same bytes as the default render).
+    coloured, _, _, _ = to.render_text_overlay(src, "Made With FrogPaper", color="#ffd54a")
+    check("colour changes output", coloured != data)
+    fallback, _, _, _ = to.render_text_overlay(src, "Made With FrogPaper", color="not-a-colour")
+    check("bad colour falls back to default", fallback == data)
+
     # Alpha source stays PNG.
     rgba = make_image(mode="RGBA", fmt="PNG")
     pdata, pmime, _, _ = to.render_text_overlay(rgba, "hi", position="center")

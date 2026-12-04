@@ -15,6 +15,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  OVERLAY_COLORS,
+  OVERLAY_DEFAULT_COLOR,
   OVERLAY_DEFAULT_POSITION,
   OVERLAY_DEFAULT_TEXT,
   OVERLAY_MAX_TEXT,
@@ -25,7 +27,7 @@ import { colors, radii, spacing, themedStyles, useTheme } from '../theme';
 export default function TextOverlaySheet({
   visible,
   busy = false,
-  // Called with (text, position) when Apply is tapped. The sheet closes
+  // Called with (text, position, color) when Apply is tapped. The sheet closes
   // itself only via onClose - the parent decides when work is done.
   onApply,
   onClose,
@@ -34,12 +36,14 @@ export default function TextOverlaySheet({
   const insets = useSafeAreaInsets();
   const [text, setText] = useState(OVERLAY_DEFAULT_TEXT);
   const [position, setPosition] = useState(OVERLAY_DEFAULT_POSITION);
+  const [color, setColor] = useState(OVERLAY_DEFAULT_COLOR);
 
-  // Every open starts fresh: default credit text, default corner.
+  // Every open starts fresh: default credit text, default corner, white.
   useEffect(() => {
     if (visible) {
       setText(OVERLAY_DEFAULT_TEXT);
       setPosition(OVERLAY_DEFAULT_POSITION);
+      setColor(OVERLAY_DEFAULT_COLOR);
     }
   }, [visible]);
 
@@ -47,7 +51,7 @@ export default function TextOverlaySheet({
     if (busy) {
       return;
     }
-    onApply(text, position);
+    onApply(text, position, color);
   };
 
   return (
@@ -77,6 +81,27 @@ export default function TextOverlaySheet({
               returnKeyType="done"
               onSubmitEditing={apply}
             />
+            <Text style={styles.sectionLabel}>Colour</Text>
+            <View style={styles.colorRow}>
+              {OVERLAY_COLORS.map((option) => {
+                const active = color === option.id;
+                return (
+                  <Pressable
+                    key={option.id}
+                    style={[
+                      styles.colorSwatch,
+                      { backgroundColor: option.id },
+                      active && styles.colorSwatchActive,
+                    ]}
+                    onPress={() => setColor(option.id)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={option.label}
+                  />
+                );
+              })}
+            </View>
+            <Text style={styles.sectionLabel}>Position</Text>
             <View style={styles.positionRow}>
               {OVERLAY_POSITIONS.map((option) => {
                 const active = position === option.id;
@@ -159,6 +184,31 @@ const styles = themedStyles(() => ({
     paddingHorizontal: spacing.md,
     paddingVertical: 12,
     marginHorizontal: spacing.lg,
+  },
+  sectionLabel: {
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    paddingHorizontal: spacing.lg,
+    marginTop: spacing.md,
+  },
+  colorRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    marginTop: spacing.xs,
+  },
+  colorSwatch: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 2,
+    borderColor: colors.border,
+  },
+  colorSwatchActive: {
+    borderColor: colors.accent,
   },
   positionRow: {
     flexDirection: 'row',
