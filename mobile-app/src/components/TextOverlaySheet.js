@@ -34,7 +34,7 @@ import {
 } from '../services/textOverlay';
 import { colors, radii, spacing, themedStyles, useTheme } from '../theme';
 
-const PREVIEW_HEIGHT = 210;
+const PREVIEW_HEIGHT = 180;
 
 function clamp01(v) {
   return Math.max(0, Math.min(1, v));
@@ -338,6 +338,7 @@ const styles = themedStyles(() => ({
   },
   scroll: {
     flexGrow: 0,
+    flexShrink: 1,
   },
   input: {
     backgroundColor: colors.control,
