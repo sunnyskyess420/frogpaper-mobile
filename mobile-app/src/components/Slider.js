@@ -28,12 +28,11 @@ export default function Slider({
 
   const responder = useRef(
     PanResponder.create({
-      // Only claim clearly-horizontal drags: a vertical drag belongs to the
-      // parent ScrollView, otherwise the slider would wall off its strip of
-      // the sheet and the rest would be unreachable.
-      onStartShouldSetPanResponder: () => false,
-      onMoveShouldSetPanResponder: (e, gs) =>
-        !latest.current.disabled && Math.abs(gs.dx) > Math.abs(gs.dy) && Math.abs(gs.dx) > 3,
+      // Claim on touch-down: reliable inside the sheet's ScrollView (move-
+      // based claiming proved flaky on Android). The strip is thin, so the
+      // scroll dead zone stays small.
+      onStartShouldSetPanResponder: () => !latest.current.disabled,
+      onMoveShouldSetPanResponder: () => !latest.current.disabled,
       onPanResponderGrant: (e) => slide(e),
       onPanResponderMove: (e) => slide(e),
       onPanResponderTerminationRequest: () => false,

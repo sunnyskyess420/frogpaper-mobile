@@ -34,7 +34,7 @@ import {
 } from '../services/textOverlay';
 import { colors, radii, spacing, themedStyles, useTheme } from '../theme';
 
-const PREVIEW_HEIGHT = 170;
+const PREVIEW_HEIGHT = 160;
 
 function clamp01(v) {
   return Math.max(0, Math.min(1, v));
@@ -183,6 +183,7 @@ export default function TextOverlaySheet({
             </Text>
             <ScrollView
               style={styles.scroll}
+              nestedScrollEnabled
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
@@ -338,7 +339,6 @@ const styles = themedStyles(() => ({
   },
   scroll: {
     flexGrow: 0,
-    flexShrink: 1,
   },
   input: {
     backgroundColor: colors.control,
