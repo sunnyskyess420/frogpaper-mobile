@@ -10,7 +10,7 @@ import Slider from './Slider';
 
 const PAD_COLS = 20;
 const PAD_ROWS = 12;
-const PAD_HEIGHT = 120;
+const PAD_HEIGHT = 110;
 const HUE_STEPS = 36;
 
 function clamp01(v) {
@@ -161,7 +161,13 @@ export default function ColorPicker({ value, onChange }) {
       </View>
       <Slider
         value={hsv.h / 360}
-        onChange={(v) => onChange(hsvToHex(v * 360, hsv.s, hsv.v))}
+        onChange={(v) => {
+          // Achromatic colours (white/grey/black) have s=0, so hue changes
+          // would be invisible - boost saturation so picking a hue actually
+          // produces that colour. The pad can soften it afterwards.
+          const s = hsv.s === 0 ? 1 : hsv.s;
+          onChange(hsvToHex(v * 360, s, hsv.v));
+        }}
         thumbColor={hsvToHex(hsv.h, 1, 1)}
         track={<View style={styles.hueTrack}>{hueTrack}</View>}
       />

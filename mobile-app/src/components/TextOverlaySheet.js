@@ -34,7 +34,7 @@ import {
 } from '../services/textOverlay';
 import { colors, radii, spacing, themedStyles, useTheme } from '../theme';
 
-const PREVIEW_HEIGHT = 180;
+const PREVIEW_HEIGHT = 170;
 
 function clamp01(v) {
   return Math.max(0, Math.min(1, v));
