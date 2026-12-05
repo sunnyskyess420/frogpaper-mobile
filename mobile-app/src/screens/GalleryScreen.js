@@ -28,8 +28,6 @@ import { loadGallery } from '../services/galleryCache';
 import { PHONE, getGallerySource, takeGallerySourceNotice } from '../services/gallerySource';
 import {
   deleteLocalImage,
-  describeImport,
-  importFromFolder,
   listLocalImages,
   saveLocalImage,
 } from '../services/localGallery';
@@ -124,8 +122,6 @@ export default function GalleryScreen() {
   // Non-null while the grid shows a cached copy instead of a live server list.
   const [staleList, setStaleList] = useState(null);
   const [migrationNotice, setMigrationNotice] = useState(null);
-  const [importing, setImporting] = useState(false);
-  const [importNotice, setImportNotice] = useState(null);
   // Search / sort / favourites filter (client-side).
   const [query, setQuery] = useState('');
   const [sortBy, setSortBy] = useState('newest');
@@ -659,18 +655,6 @@ export default function GalleryScreen() {
     }
   };
 
-  const importFromSd = async () => {
-    if (importing) {
-      return;
-    }
-    setImporting(true);
-    setImportNotice(null);
-    const result = await importFromFolder({ max: 40 });
-    setImportNotice({ kind: result.ok ? 'ok' : 'error', text: describeImport(result) });
-    setImporting(false);
-    await load(false);
-  };
-
   const pickAndUpload = async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (permission && permission.granted === false) {
@@ -1129,40 +1113,56 @@ export default function GalleryScreen() {
                     {favoritesOnly ? '\u2605 Showing favourites only' : '\u2606 Show favourites only'}
                   </Text>
                 </Pressable>
-                {tagChips.length > 0 && (
-                  <View style={styles.tagRow}>
-                    {tagChips.slice(0, 8).map(({ tag, count }) => {
-                      const active = tagFilter === tag;
-                      return (
-                        <Pressable
-                          key={tag}
-                          style={[styles.tagChip, active && styles.tagChipActive]}
-                          onPress={() => setTagFilter(active ? '' : tag)}
-                          accessibilityRole="button"
-                          accessibilityState={{ selected: active }}
-                          accessibilityLabel={`Tag ${tag}, ${count} wallpaper${count === 1 ? '' : 's'}`}
-                        >
-                          <Text style={[styles.tagChipText, active && styles.tagChipTextActive]}>
-                            {tag} {count}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                    {tagFilter ? (
-                      <Pressable style={styles.tagClear} onPress={() => setTagFilter('')}>
-                        <Text style={styles.tagClearText}>Clear</Text>
+                {/* Tags get their own titled section: the chips filter the
+                    grid, Manage edits them, and Select several lives here with
+                    the other wallpaper-grouping actions. */}
+                <Text style={styles.tagSectionTitle}>Tags</Text>
+                <View style={styles.tagRow}>
+                  {tagChips.slice(0, 8).map(({ tag, count }) => {
+                    const active = tagFilter === tag;
+                    return (
+                      <Pressable
+                        key={tag}
+                        style={[styles.tagChip, active && styles.tagChipActive]}
+                        onPress={() => setTagFilter(active ? '' : tag)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        accessibilityLabel={`Tag ${tag}, ${count} wallpaper${count === 1 ? '' : 's'}`}
+                      >
+                        <Text style={[styles.tagChipText, active && styles.tagChipTextActive]}>
+                          {tag} {count}
+                        </Text>
                       </Pressable>
-                    ) : null}
-                    <Pressable
-                      style={styles.tagClear}
-                      onPress={() => setTagManageOpen(true)}
-                      accessibilityRole="button"
-                      accessibilityLabel="Manage tags"
-                    >
-                      <Text style={styles.tagClearText}>Manage</Text>
+                    );
+                  })}
+                  {tagFilter ? (
+                    <Pressable style={styles.tagClear} onPress={() => setTagFilter('')}>
+                      <Text style={styles.tagClearText}>Clear</Text>
                     </Pressable>
-                  </View>
-                )}
+                  ) : null}
+                  <Pressable
+                    style={styles.tagClear}
+                    onPress={() => setTagManageOpen(true)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Manage tags"
+                  >
+                    <Text style={styles.tagClearText}>Manage</Text>
+                  </Pressable>
+                  <Pressable
+                    style={[styles.toolChip, selectMode && styles.toolChipActive]}
+                    onPress={toggleSelectMode}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      selectMode
+                        ? 'Leave selection mode'
+                        : 'Select several wallpapers to tag, save, export or delete them'
+                    }
+                  >
+                    <Text style={[styles.toolChipText, selectMode && styles.toolChipTextActive]}>
+                      {selectMode ? 'Done' : 'Select several'}
+                    </Text>
+                  </Pressable>
+                </View>
                 <View style={styles.toolRow}>
                   <View style={styles.toolGroup}>
                     <Pressable
@@ -1179,8 +1179,6 @@ export default function GalleryScreen() {
                         {captionMode === 'name' ? 'Labels: names' : 'Labels: prompts'}
                       </Text>
                     </Pressable>
-                  </View>
-                  <View style={styles.toolGroup}>
                     <Pressable
                       style={styles.toolChip}
                       onPress={shuffleNow}
@@ -1190,20 +1188,6 @@ export default function GalleryScreen() {
                     >
                       <Text style={styles.toolChipText}>
                         {shuffleBusy ? 'Picking…' : '🎲 Random wallpaper'}
-                      </Text>
-                    </Pressable>
-                    <Pressable
-                      style={[styles.toolChip, selectMode && styles.toolChipActive]}
-                      onPress={toggleSelectMode}
-                      accessibilityRole="button"
-                      accessibilityLabel={
-                        selectMode
-                          ? 'Leave selection mode'
-                          : 'Select several wallpapers to tag, save, export or delete them'
-                      }
-                    >
-                      <Text style={[styles.toolChipText, selectMode && styles.toolChipTextActive]}>
-                        {selectMode ? 'Done' : 'Select several'}
                       </Text>
                     </Pressable>
                   </View>
@@ -1218,36 +1202,6 @@ export default function GalleryScreen() {
                   : `${total} wallpaper${total === 1 ? '' : 's'}`}{' '}
                 {phoneMode ? 'on this phone' : staleList !== null ? 'saved on this phone' : 'on the server'}
               </Text>
-            )}
-            {phoneMode && (
-              <>
-                <Pressable
-                  style={[styles.importButton, importing && styles.importButtonBusy]}
-                  onPress={importFromSd}
-                  disabled={importing}
-                >
-                  {importing ? (
-                    <ActivityIndicator color={colors.text} />
-                  ) : (
-                    <Text style={styles.importButtonText}>Import from my SD folder</Text>
-                  )}
-                </Pressable>
-                <Text style={styles.importHint}>
-                  {importing
-                    ? 'Reading your save folder...'
-                    : 'Copies the images in your chosen save folder onto this phone.'}
-                </Text>
-                {importNotice !== null && (
-                  <Text
-                    style={[
-                      styles.importNotice,
-                      importNotice.kind === 'error' ? styles.importNoticeError : null,
-                    ]}
-                  >
-                    {importNotice.text}
-                  </Text>
-                )}
-              </>
             )}
             <Pressable
               style={[styles.uploadButton, uploading && styles.uploadButtonBusy]}
@@ -1690,40 +1644,6 @@ const styles = themedStyles(() => ({
     marginBottom: spacing.sm,
     marginLeft: spacing.xs,
   },
-  importButton: {
-    backgroundColor: colors.control,
-    borderColor: colors.controlBorder,
-    borderWidth: 1,
-    borderRadius: radii.sm,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  importButtonBusy: {
-    opacity: 0.7,
-  },
-  importButtonText: {
-    color: colors.onControl,
-    fontSize: 15,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  importHint: {
-    color: colors.muted,
-    fontSize: 12,
-    lineHeight: 18,
-    marginTop: spacing.xs,
-    marginBottom: spacing.sm,
-  },
-  importNotice: {
-    color: colors.accent,
-    fontSize: 12,
-    lineHeight: 18,
-    marginTop: spacing.xs,
-    marginBottom: spacing.sm,
-  },
-  importNoticeError: {
-    color: colors.danger,
-  },
   uploadButton: {
     backgroundColor: colors.accent,
     borderRadius: radii.sm,
@@ -1843,11 +1763,20 @@ const styles = themedStyles(() => ({
     fontWeight: '700',
   },
   // Tags
+  tagSectionTitle: {
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    marginBottom: spacing.xs,
+  },
   tagRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.xs,
     marginBottom: spacing.sm,
+    alignItems: 'center',
   },
   tagChip: {
     backgroundColor: colors.card,
