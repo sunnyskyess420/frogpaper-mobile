@@ -75,6 +75,8 @@ import {
   sessionRecipe,
 } from '../services/sessionStore';
 import SessionSheet from '../components/SessionSheet';
+import { loadSubjectLiteral, saveSubjectLiteral } from '../services/promptPrefs';
+import { promptCheck } from '../services/promptAudit';
 import { colors, radii, spacing, themedStyles, useTheme } from '../theme';
 
 // The eight rows, in the order they read best as a sentence. Every row opens
@@ -173,6 +175,17 @@ export default function PromptBuilderScreen() {
   const [sessions, setSessions] = useState([]);
   const [sessionsOpen, setSessionsOpen] = useState(false);
 
+  // Keep subject literal (desktop's subject_lock): on, the Subject row's text
+  // reaches the prompt exactly as picked; off (default - the behaviour this
+  // screen has always had), bank aliases expand it ("tree frog" -> "detailed
+  // tree frog on branch"). Persisted.
+  const [subjectLiteral, setSubjectLiteral] = useState(false);
+
+  // Prompt check sheet + a strengthened-prompt override. The override is what
+  // "Use this prompt" sends instead of the composed text; Reset clears it.
+  const [checkOpen, setCheckOpen] = useState(false);
+  const [promptOverride, setPromptOverride] = useState(null);
+
   const refreshRecipeStore = useCallback(async () => {
     try {
       const [mine, stars] = await Promise.all([listComposerRecipes(), listFavouriteRecipes()]);
@@ -201,16 +214,18 @@ export default function PromptBuilderScreen() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const [saved, recentMap, pinMap] = await Promise.all([
+      const [saved, recentMap, pinMap, literal] = await Promise.all([
         loadSelection(),
         loadRecents(),
         loadPinMap(),
+        loadSubjectLiteral(),
       ]);
       if (cancelled) {
         return;
       }
       setRecents(recentMap);
       setPins(pinMap);
+      setSubjectLiteral(literal);
       setSelection((current) => ({ ...current, ...saved }));
       hydrated.current = true;
     })();
@@ -256,13 +271,28 @@ export default function PromptBuilderScreen() {
     : null;
   // Some subjects have a richer phrase behind them, so "tree frog" reaches the
   // prompt as "detailed tree frog on branch". The row still shows the short name.
+  // The subject exactly as the composer sees it - alias-expanded unless Keep
+  // subject literal is on. The audit checks THIS, not the raw row value, so a
+  // legitimately expanded subject never reads as "missing".
+  const effectiveSubject = subjectLiteral
+    ? selection.subject
+    : expandSubject(selection.subject) || selection.subject;
   const composed = composeSelection({
     ...selection,
-    subject: expandSubject(selection.subject) || selection.subject,
+    subject: effectiveSubject,
   });
   // The preview comes from exactly one mode, never a blend of both. A recipe
-  // only hands Generate Avoid text when it carries a negative of its own.
-  const preview = recipe ? renderRecipe(recipe, recipeValues) : composed.prompt;
+  // only hands Generate Avoid text when it carries a negative of its own. An
+  // applied strengthen suggestion overrides the composed text until Reset.
+  const preview =
+    promptOverride ||
+    (recipe ? renderRecipe(recipe, recipeValues) : composed.prompt);
+  // The audit always checks the freshly composed prompt (never the override),
+  // against the effective selection so an expanded subject is not a false miss.
+  const auditResult =
+    checkOpen && !recipe
+      ? promptCheck({ ...selection, subject: effectiveSubject }, composed.prompt)
+      : null;
   const negative = recipe ? String(recipe.negative || '') : composed.negative;
 
   // Starred recipes float to the top, in the order they were starred. The list
@@ -668,6 +698,14 @@ export default function PromptBuilderScreen() {
     }, { pop: true });
   };
 
+  const toggleSubjectLiteral = () => {
+    setSubjectLiteral((current) => {
+      const next = !current;
+      saveSubjectLiteral(next);
+      return next;
+    });
+  };
+
   const openRow = (row) => {
     setSheet({ kind: 'row', key: row.key });
   };
@@ -804,6 +842,46 @@ export default function PromptBuilderScreen() {
             </Text>
           )}
         </View>
+
+        {/* A strengthen suggestion was applied - the preview shows the
+            strengthened text until this is tapped. */}
+        {promptOverride && (
+          <Pressable style={styles.overrideRow} onPress={() => setPromptOverride(null)}>
+            <Text style={styles.overrideText}>
+              Strengthened prompt applied - tap to reset to the composed text.
+            </Text>
+          </Pressable>
+        )}
+
+        {/* Desktop's "Keep Typed Subject Literal": on, the Subject row's text
+            is used verbatim; off, bank aliases enrich it ("tree frog" ->
+            "detailed tree frog on branch"). Persisted across visits. */}
+        <Pressable
+          style={styles.subjectLockRow}
+          onPress={toggleSubjectLiteral}
+          accessibilityRole="button"
+          accessibilityState={{ selected: subjectLiteral }}
+        >
+          <Text style={styles.subjectLockText}>
+            Keep subject literal: {subjectLiteral ? 'On' : 'Off'}
+          </Text>
+          <Text style={styles.subjectLockHint}>
+            {subjectLiteral
+              ? 'Your subject reaches the prompt exactly as picked.'
+              : 'Bank aliases enrich the subject, e.g. "tree frog" -> "detailed tree frog on branch".'}
+          </Text>
+        </Pressable>
+
+        {/* Prompt check audits the composed prompt against the rows - normal
+            mode only, since a recipe's slots are not the row selection. */}
+        {!recipe && (
+          <Pressable
+            style={[styles.secondaryButton, styles.checkButton]}
+            onPress={() => setCheckOpen(true)}
+          >
+            <Text style={styles.secondaryButtonText}>Check prompt</Text>
+          </Pressable>
+        )}
 
         <Pressable
           style={[styles.primaryButton, !preview && styles.primaryButtonDisabled]}
@@ -1189,6 +1267,91 @@ export default function PromptBuilderScreen() {
         </KeyboardAvoidingView>
       </Modal>
 
+      {/* Prompt check: which rows landed in the composed prompt, plus the
+          desktop's colour/mood strengthen suggestions. Read-only until the
+          owner taps "Use strengthened prompt". */}
+      <Modal
+        visible={checkOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setCheckOpen(false)}
+      >
+        <KeyboardAvoidingView
+          style={styles.modalRoot}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
+          <Pressable style={styles.backdrop} onPress={() => setCheckOpen(false)}>
+            <Pressable
+              style={[styles.sheet, styles.checkSheet, { paddingBottom: insets.bottom + spacing.md }]}
+              onPress={() => {}}
+            >
+              <Text style={styles.sheetTitle}>Prompt check</Text>
+              {auditResult && (
+                <ScrollView style={styles.checkScroll} showsVerticalScrollIndicator={false}>
+                  {auditResult.rows.map((row) => (
+                    <View key={row.key} style={styles.checkRow}>
+                      <Text
+                        style={[
+                          styles.checkMark,
+                          !row.present && styles.checkMarkUnset,
+                          row.present && row.inPrompt && styles.checkMarkOk,
+                          row.warning && styles.checkMarkWarn,
+                        ]}
+                      >
+                        {row.present ? (row.inPrompt ? '✓' : '!') : '–'}
+                      </Text>
+                      <View style={styles.checkRowMain}>
+                        <Text style={styles.checkLabel}>{row.label}</Text>
+                        <Text
+                          style={[
+                            styles.checkValue,
+                            !row.present && styles.checkValueUnset,
+                            row.warning && styles.checkValueWarn,
+                          ]}
+                          numberOfLines={2}
+                        >
+                          {row.present ? row.value : '(not set)'}
+                        </Text>
+                      </View>
+                    </View>
+                  ))}
+
+                  {(auditResult.suggestions.color || auditResult.suggestions.mood) && (
+                    <View style={styles.checkSuggestCard}>
+                      <Text style={styles.checkSuggestTitle}>Strengthen suggestions</Text>
+                      {auditResult.suggestions.color && (
+                        <Text style={styles.checkSuggestText} numberOfLines={3}>
+                          Colour: {auditResult.suggestions.color.from} → {auditResult.suggestions.color.to}
+                        </Text>
+                      )}
+                      {auditResult.suggestions.mood && (
+                        <Text style={styles.checkSuggestText} numberOfLines={3}>
+                          Mood: {auditResult.suggestions.mood.from} → {auditResult.suggestions.mood.to}
+                        </Text>
+                      )}
+                      {auditResult.strengthenedPrompt && (
+                        <Pressable
+                          style={styles.checkApply}
+                          onPress={() => {
+                            setPromptOverride(auditResult.strengthenedPrompt);
+                            setCheckOpen(false);
+                          }}
+                        >
+                          <Text style={styles.checkApplyText}>Use strengthened prompt</Text>
+                        </Pressable>
+                      )}
+                    </View>
+                  )}
+                </ScrollView>
+              )}
+              <Pressable style={styles.checkClose} onPress={() => setCheckOpen(false)}>
+                <Text style={styles.checkCloseText}>Close</Text>
+              </Pressable>
+            </Pressable>
+          </Pressable>
+        </KeyboardAvoidingView>
+      </Modal>
+
       <SessionSheet
         visible={sessionsOpen}
         onClose={() => setSessionsOpen(false)}
@@ -1321,6 +1484,135 @@ const styles = themedStyles(() => ({
     fontWeight: '600',
     lineHeight: 19,
     marginTop: spacing.sm,
+  },
+  subjectLockRow: {
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radii.md,
+    padding: spacing.sm + 2,
+    marginBottom: spacing.lg,
+  },
+  subjectLockText: {
+    color: colors.text,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  subjectLockHint: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 2,
+  },
+  overrideRow: {
+    backgroundColor: colors.accentDim,
+    borderColor: colors.accent,
+    borderWidth: 1,
+    borderRadius: radii.md,
+    padding: spacing.sm + 2,
+    marginBottom: spacing.lg,
+  },
+  overrideText: {
+    color: colors.accent,
+    fontSize: 12,
+    fontWeight: '600',
+    lineHeight: 17,
+    textAlign: 'center',
+  },
+  checkButton: {
+    marginBottom: spacing.sm,
+  },
+  checkSheet: {
+    maxHeight: '75%',
+  },
+  checkScroll: {
+    flexGrow: 0,
+  },
+  checkRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 7,
+  },
+  checkMark: {
+    color: colors.muted,
+    fontSize: 15,
+    fontWeight: '800',
+    width: 22,
+  },
+  checkMarkOk: {
+    color: colors.accent,
+  },
+  checkMarkWarn: {
+    color: colors.danger,
+  },
+  checkMarkUnset: {
+    color: colors.muted,
+    opacity: 0.5,
+  },
+  checkRowMain: {
+    flex: 1,
+  },
+  checkLabel: {
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  checkValue: {
+    color: colors.text,
+    fontSize: 14,
+    lineHeight: 19,
+  },
+  checkValueUnset: {
+    color: colors.muted,
+    fontStyle: 'italic',
+  },
+  checkValueWarn: {
+    color: colors.danger,
+  },
+  checkSuggestCard: {
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.sm,
+    backgroundColor: colors.control,
+    borderColor: colors.controlBorder,
+    borderWidth: 1,
+    borderRadius: radii.md,
+    padding: spacing.md,
+  },
+  checkSuggestTitle: {
+    color: colors.text,
+    fontSize: 13,
+    fontWeight: '800',
+    marginBottom: spacing.xs,
+  },
+  checkSuggestText: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  checkApply: {
+    backgroundColor: colors.accent,
+    borderRadius: radii.md,
+    paddingVertical: 11,
+    alignItems: 'center',
+    marginTop: spacing.sm,
+  },
+  checkApplyText: {
+    color: colors.bg,
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  checkClose: {
+    alignItems: 'center',
+    paddingVertical: spacing.md,
+    marginTop: spacing.sm,
+  },
+  checkCloseText: {
+    color: colors.muted,
+    fontSize: 14,
+    fontWeight: '700',
   },
   recipeDescription: {
     color: colors.muted,

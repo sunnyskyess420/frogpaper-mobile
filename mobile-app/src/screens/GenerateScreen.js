@@ -34,6 +34,8 @@ import { saveWallpaper } from '../services/saveTarget';
 import { PHONE, getGallerySource } from '../services/gallerySource';
 import { saveLocalImage } from '../services/localGallery';
 import { appendPreset, clearPresetText } from '../services/negativePresets';
+import { mergeSmartNegatives, smartNegativeTerms } from '../services/smartNegatives';
+import { loadSmartNegatives, saveSmartNegatives } from '../services/promptPrefs';
 import NEGATIVE_PRESETS from '../data/negativePresets.json';
 import WallpaperImage from '../components/WallpaperImage';
 import ProviderFallbackNotice from '../components/ProviderFallbackNotice';
@@ -113,6 +115,9 @@ export default function GenerateScreen() {
   // Short line under the quick-negative chips naming what the last tap did
   // (added the terms, found them already present, or cleared the field).
   const [presetNotice, setPresetNotice] = useState(null);
+  // Smart negatives (desktop parity): prompt trigger words append matching
+  // avoid terms at generate time. Persisted - the desktop checkbox defaults on.
+  const [smartNegatives, setSmartNegatives] = useState(true);
   // Measured height of the pinned action bar, so the scroll content can end
   // clear of it instead of underneath it.
   const [barHeight, setBarHeight] = useState(0);
@@ -146,6 +151,9 @@ export default function GenerateScreen() {
     negative.trim() ? 'avoid set' : 'no avoid',
     seedInput.trim() ? `seed ${seedInput.trim()}` : 'no seed',
   ].join(' · ');
+  // Live preview of what the Smart negatives switch would append for the
+  // prompt currently in the field - pure lookup, nothing is sent anywhere.
+  const smartPreview = smartNegatives ? smartNegativeTerms(prompt) : [];
 
   const loadRecent = useCallback(async () => {
     try {
@@ -194,6 +202,7 @@ export default function GenerateScreen() {
   useEffect(() => {
     loadRecent();
     loadProviders();
+    loadSmartNegatives().then(setSmartNegatives).catch(() => {});
     listSessions()
       .then(setSessions)
       .catch(() => {}); // sessions are optional - never block the screen on them
@@ -390,6 +399,19 @@ export default function GenerateScreen() {
     );
   };
 
+  // The Smart negatives switch. Flipping it never edits the Avoid field - the
+  // expansion happens at generate time so the owner's text stays exactly what
+  // they typed, and the same merged list is what gets queued on failure.
+  const toggleSmartNegatives = () => {
+    setSmartNegatives((current) => {
+      const next = !current;
+      saveSmartNegatives(next);
+      return next;
+    });
+    setPresetNotice(null);
+    setNegativeNotice(null);
+  };
+
   // ---- Offline queue -----------------------------------------------------
   // The count is refreshed on focus so it stays honest after Home silently
   // ran the queue in the background.
@@ -478,6 +500,12 @@ export default function GenerateScreen() {
     // been sent (prompt, size, engine and seed included). Style is chosen on
     // the Build screen and arrives already composed in the prompt text.
     const fullPrompt = trimmed;
+    // Smart negatives scan the exact prompt being sent (a Build handoff or a
+    // hand-typed one alike) and merge their terms into Avoid without ever
+    // editing the field itself.
+    const sentNegative = smartNegatives
+      ? mergeSmartNegatives(negative, fullPrompt).text
+      : negative.trim();
     const seedToUse = seedInput.trim() ? parseInt(seedInput.trim(), 10) : undefined;
     setLoading(true);
     setError(null);
@@ -500,7 +528,7 @@ export default function GenerateScreen() {
     try {
       const response = await api.generate({
         prompt: fullPrompt,
-        negativePrompt: negative.trim() || null,
+        negativePrompt: sentNegative || null,
         width: preset.width,
         height: preset.height,
         seed: seedToUse,
@@ -526,7 +554,7 @@ export default function GenerateScreen() {
             meta: {
               source: PHONE,
               prompt: fullPrompt,
-              negativePrompt: negative.trim() || null,
+              negativePrompt: sentNegative || null,
               width: preset.width,
               height: preset.height,
               seed: response.image.seed === undefined ? null : response.image.seed,
@@ -555,7 +583,7 @@ export default function GenerateScreen() {
         if (isOfflineError(err)) {
           setQueueOffer({
             prompt: fullPrompt,
-            negativePrompt: negative.trim() || null,
+            negativePrompt: sentNegative || null,
             width: preset.width,
             height: preset.height,
             provider: providerId,
@@ -870,6 +898,32 @@ export default function GenerateScreen() {
             <Text style={styles.negativeHint}>
               Soft guidance only - the AI model does not support strict negative prompts.
             </Text>
+
+            {/* Smart negatives: the desktop's trigger-word guardrails. The
+                switch never edits the Avoid field - the matched terms are
+                merged in at generate time and shown here as a preview. */}
+            <View style={styles.smartRow}>
+              <Pressable
+                style={[styles.presetChip, smartNegatives && styles.presetChipActive]}
+                onPress={toggleSmartNegatives}
+                accessibilityRole="button"
+                accessibilityState={{ selected: smartNegatives }}
+                accessibilityLabel="Smart negatives"
+              >
+                <Text style={[styles.presetText, smartNegatives && styles.presetTextActive]}>
+                  Smart negatives: {smartNegatives ? 'On' : 'Off'}
+                </Text>
+              </Pressable>
+            </View>
+            <Text style={styles.negativeHint}>
+              Words in the prompt like "space" or "forest" automatically avoid the things
+              that usually wreck them.
+            </Text>
+            {smartNegatives && smartPreview.length > 0 && (
+              <Text style={styles.smartAdds} numberOfLines={2}>
+                Adds: {smartPreview.join(', ')}
+              </Text>
+            )}
 
             <Text style={styles.sectionLabel}>Seed (optional)</Text>
             <View style={styles.seedRow}>
@@ -1289,6 +1343,18 @@ const styles = themedStyles(() => ({
     fontSize: 12,
     fontWeight: '600',
     marginTop: spacing.sm,
+  },
+  smartRow: {
+    flexDirection: 'row',
+    marginTop: -spacing.sm,
+    marginBottom: spacing.xs,
+  },
+  smartAdds: {
+    color: colors.muted,
+    fontSize: 12,
+    fontStyle: 'italic',
+    marginTop: -spacing.sm,
+    marginBottom: spacing.lg,
   },
   presets: {
     flexDirection: 'row',

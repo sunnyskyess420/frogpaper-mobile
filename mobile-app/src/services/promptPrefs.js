@@ -1,0 +1,54 @@
+// The two prompt-quality switches from the desktop's Advanced settings:
+//   - smart negatives (Generate screen): scan the prompt for trigger words
+//     and append the negative terms that commonly wreck that kind of image;
+//   - keep subject literal (Build screen): the typed subject reaches the
+//     prompt verbatim instead of the richer alias phrase.
+//
+// Both are plain booleans under their own AsyncStorage keys, loaded once per
+// screen mount like the engine preference. Unreadable storage reads as the
+// mobile defaults: smart negatives ON (the desktop checkbox defaults on),
+// subject literal OFF - the Build screen has always enriched subjects through
+// bank aliases, so literal mode is the opt-in, not the default.
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+export const SMART_NEGATIVES_KEY = '@frogpaper/smartNegatives';
+export const SUBJECT_LITERAL_KEY = '@frogpaper/subjectLiteral';
+
+async function loadBool(key, fallback) {
+  try {
+    const raw = await AsyncStorage.getItem(key);
+    if (raw === '1') {
+      return true;
+    }
+    if (raw === '0') {
+      return false;
+    }
+    return fallback;
+  } catch (err) {
+    return fallback;
+  }
+}
+
+async function saveBool(key, value) {
+  try {
+    await AsyncStorage.setItem(key, value ? '1' : '0');
+  } catch (err) {
+    // best-effort - the toggle already flipped on screen
+  }
+}
+
+export function loadSmartNegatives() {
+  return loadBool(SMART_NEGATIVES_KEY, true);
+}
+
+export function saveSmartNegatives(value) {
+  return saveBool(SMART_NEGATIVES_KEY, !!value);
+}
+
+export function loadSubjectLiteral() {
+  return loadBool(SUBJECT_LITERAL_KEY, false);
+}
+
+export function saveSubjectLiteral(value) {
+  return saveBool(SUBJECT_LITERAL_KEY, !!value);
+}
