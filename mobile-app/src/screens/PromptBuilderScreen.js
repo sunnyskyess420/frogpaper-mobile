@@ -78,7 +78,6 @@ import SessionSheet from '../components/SessionSheet';
 import {
   loadChristmasPack,
   loadSubjectLiteral,
-  saveChristmasPack,
   saveSubjectLiteral,
 } from '../services/promptPrefs';
 import { christmasCombo, filterPackOptions } from '../services/christmasPack';
@@ -462,14 +461,6 @@ export default function PromptBuilderScreen() {
 
   const randomise = () =>
     setSelection(xmasPack ? christmasCombo(ROW_OPTIONS) : randomCombo());
-
-  const toggleChristmasPack = () => {
-    setXmasPack((current) => {
-      const next = !current;
-      saveChristmasPack(next);
-      return next;
-    });
-  };
   const rollAll = () => setRecipeValues(rollRecipe(recipe));
 
   const clearAll = () => {
@@ -789,24 +780,12 @@ export default function PromptBuilderScreen() {
           </View>
         </Pressable>
 
-        {/* Christmas pack narrows every row's option sheet to festive picks and
-            keeps Randomise inside the pack. Rows only - recipe slots come from
-            the recipe's own lists. */}
-        {!recipe && (
-          <Pressable
-            style={[styles.row, xmasPack && styles.rowActive]}
-            onPress={toggleChristmasPack}
-            accessibilityRole="button"
-            accessibilityState={{ selected: xmasPack }}
-          >
-            <Text style={styles.rowLabel}>🎄 Christmas pack</Text>
-            <View style={styles.rowValueWrap}>
-              <Text style={[styles.rowValue, !xmasPack && styles.rowValueEmpty]}>
-                {xmasPack ? 'On' : 'Off'}
-              </Text>
-              <Text style={styles.rowChevron}>▸</Text>
-            </View>
-          </Pressable>
+        {/* The pack toggle lives in Settings > Appearance; when it's on the
+            pickers below are already filtered, so just say so. */}
+        {xmasPack && !recipe && (
+          <Text style={styles.packHint}>
+            🎄 Christmas pack is on — pickers show festive options only.
+          </Text>
         )}
 
         {recipe ? (
@@ -1422,6 +1401,11 @@ const styles = themedStyles(() => ({
     fontSize: 13,
     lineHeight: 19,
     marginBottom: spacing.md,
+  },
+  packHint: {
+    color: colors.accent,
+    fontSize: 12,
+    marginBottom: spacing.sm,
   },
   row: {
     flexDirection: 'row',
