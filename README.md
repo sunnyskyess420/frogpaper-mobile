@@ -12,7 +12,7 @@ AI wallpaper studio for Android. Generate phone wallpapers from a text prompt or
 build them from dropdowns, keep them on the phone where they cannot be lost, and
 rotate them as your wallpaper.
 
-**Versions:** app **1.16.0** (versionCode 58) · backend **1.9.45**.
+**Versions:** app **1.17.0** (versionCode 59) · backend **1.9.46**.
 They move independently - the backend version changes when the API changes, the
 app version when the APK changes.
 
@@ -20,6 +20,27 @@ app version when the APK changes.
 · [landing page](https://sunnyskyess420.github.io/frogpaper-website/)
 
 ## What it does
+
+### New in 1.17.0
+
+- **Add text to any wallpaper** - a full styling sheet on the Detail screen
+  (and long-press in the gallery): editable caption prefilled with the app
+  credit, five fonts, an HSV colour picker, a size slider with auto-fit, and
+  **tap-to-place** on a live preview of the image. Text can run horizontally
+  or vertically (reads up / reads down). The styled copy lands in the gallery
+  under *Styled*; the original is never touched.
+- **Christmas, inside and out** - a pine-green *Christmas* theme in Settings,
+  a **Christmas pack** toggle (Settings → Appearance) that narrows every
+  Build picker to festive options - Santa, reindeer, snowmen, gingerbread,
+  nutcrackers, sleighs - and keeps *Randomise* inside the pack, plus 18 new
+  holiday subjects and 5 winter settings in the banks.
+- **Smarter prompts** - *Smart negatives* (Generate) scans the prompt for
+  trigger words and appends the desktop's avoid-terms automatically, capped
+  at the backend's 2,000-character limit; *Keep subject literal* and a
+  *Check prompt* audit with one-tap strengthen suggestions live on Build.
+- **Tidier gallery header** - tags get a titled *TAGS* section with
+  Select several beside Manage, and *Import from my SD folder* now lives
+  only in Settings.
 
 ### New in 1.16.0
 
