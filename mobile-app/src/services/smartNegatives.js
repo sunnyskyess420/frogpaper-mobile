@@ -58,6 +58,13 @@ export function splitNegativeTerms(text) {
     .filter(Boolean);
 }
 
+// The backend rejects negative prompts over 2000 characters
+// (MAX_NEGATIVE_PROMPT_LENGTH in backend/services/image_generation.py). A
+// prompt that trips most of the 19 triggers can append ~80 terms, so the merge
+// stops adding smart terms once the combined list would exceed the limit -
+// the owner's own Avoid text always wins the budget.
+export const MAX_NEGATIVE_LENGTH = 2000;
+
 // Merge the smart terms into whatever the Avoid field already holds, keeping
 // the owner's terms first and never duplicating (case-insensitive) - the same
 // combine-and-dedupe the desktop's build_final_negative_prompt performs.
@@ -76,6 +83,16 @@ export function mergeSmartNegatives(negativeText, promptText) {
       added.push(term);
     }
   });
+  // Drop trailing smart terms until the joined list fits the backend limit.
+  // If the owner's own text already exceeds it, leave it untouched - that is
+  // their prompt to fix, and the backend's error says so plainly.
+  while (added.length > 0) {
+    const candidate = existing.concat(added).join(', ');
+    if (candidate.length <= MAX_NEGATIVE_LENGTH) {
+      break;
+    }
+    added.pop();
+  }
   return { text: existing.concat(added).join(', '), added };
 }
 

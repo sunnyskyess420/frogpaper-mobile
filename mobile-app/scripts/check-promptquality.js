@@ -99,6 +99,17 @@ function main() {
   check('no duplicate smart term', dedup.text.split(',').filter((t) => t.trim().toLowerCase() === 'land').length === 1, dedup.text);
   const noHit = smart.mergeSmartNegatives('blur, grain', 'a blue cube');
   check('no triggers -> text untouched', noHit.text === 'blur, grain' && noHit.added.length === 0);
+  // The backend caps negatives at 2000 chars; mode presets alone run ~1999, so
+  // smart terms must be dropped to fit rather than pushing the request over.
+  const fatNegative = 'x'.repeat(1999);
+  const capped = smart.mergeSmartNegatives(fatNegative, 'deep space planet at night');
+  check('merged text stays within backend limit', capped.text.length <= smart.MAX_NEGATIVE_LENGTH,
+    `${capped.text.length} chars`);
+  check('owner text wins the budget', capped.text.startsWith(fatNegative) && capped.added.length === 0);
+  const roomyNegative = 'text, watermark';
+  const roomy = smart.mergeSmartNegatives(roomyNegative, 'forest at night underwater calm');
+  check('roomy merge stays under limit too', roomy.text.length <= smart.MAX_NEGATIVE_LENGTH,
+    `${roomy.text.length} chars`);
 
   console.log('normalize + phrase matching');
   check('normalize strips punctuation', audit.normalizeText('Hello,  WORLD!') === 'hello world');
