@@ -655,7 +655,7 @@ export const api = {
   //   - { localUri, fileName }  -> multipart upload, for a phone-gallery
   //     image the server has never seen.
   // Both return { image: { mime_type, width, height, data_base64 } }.
-  addText: async ({ filename, localUri, fileName, text, position, color, font, fontSize, x, y }) => {
+  addText: async ({ filename, localUri, fileName, text, position, color, font, fontSize, x, y, orientation }) => {
     const base = getBaseUrl();
     await accessKeyPreloadPromise;
     await deviceIdPreloadPromise;
@@ -679,6 +679,7 @@ export const api = {
           ...(fontSize ? { font_size: fontSize } : {}),
           ...(x != null ? { x } : {}),
           ...(y != null ? { y } : {}),
+          ...(orientation ? { orientation } : {}),
         }),
       });
     }
@@ -712,6 +713,9 @@ export const api = {
     }
     if (y != null) {
       form.append('y', String(y));
+    }
+    if (orientation) {
+      form.append('orientation', orientation);
     }
     const response = await expoFetch(`${base}/api/text`, {
       method: 'POST',

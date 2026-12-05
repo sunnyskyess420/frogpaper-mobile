@@ -25,9 +25,11 @@ import Slider from './Slider';
 import {
   OVERLAY_DEFAULT_COLOR,
   OVERLAY_DEFAULT_FONT,
+  OVERLAY_DEFAULT_ORIENTATION,
   OVERLAY_DEFAULT_PLACEMENT,
   OVERLAY_DEFAULT_TEXT,
   OVERLAY_FONTS,
+  OVERLAY_ORIENTATIONS,
   OVERLAY_MAX_TEXT,
   fontSizeFromSlider,
   sliderFromFontSize,
@@ -73,6 +75,7 @@ export default function TextOverlaySheet({
   const [sizeAuto, setSizeAuto] = useState(true);
   const [sizeSlider, setSizeSlider] = useState(sliderFromFontSize(64));
   const [placement, setPlacement] = useState(OVERLAY_DEFAULT_PLACEMENT);
+  const [orientation, setOrientation] = useState(OVERLAY_DEFAULT_ORIENTATION);
   const [boxSize, setBoxSize] = useState({ w: 0, h: PREVIEW_HEIGHT });
   const [imgSize, setImgSize] = useState(null);
 
@@ -86,6 +89,7 @@ export default function TextOverlaySheet({
       setSizeAuto(true);
       setSizeSlider(sliderFromFontSize(64));
       setPlacement(OVERLAY_DEFAULT_PLACEMENT);
+      setOrientation(OVERLAY_DEFAULT_ORIENTATION);
       setImgSize(null);
     }
   }, [visible]);
@@ -157,6 +161,7 @@ export default function TextOverlaySheet({
       color,
       font,
       fontSize: sizeAuto ? null : fontSizeFromSlider(sizeSlider),
+      orientation,
       x: placement.x,
       y: placement.y,
     });
@@ -224,7 +229,15 @@ export default function TextOverlaySheet({
                       pointerEvents="none"
                       style={[styles.marker, { left: markerLeft - 11, top: markerTop - 11, backgroundColor: color }]}
                     >
-                      <Text style={[styles.markerText, { color: markerGlyphColor(color) }]}>T</Text>
+                      <Text
+                        style={[
+                          styles.markerText,
+                          { color: markerGlyphColor(color) },
+                          orientation !== 'horizontal' && { transform: [{ rotate: '90deg' }] },
+                        ]}
+                      >
+                        T
+                      </Text>
                     </View>
                   </>
                 ) : (
@@ -234,6 +247,25 @@ export default function TextOverlaySheet({
                 )}
               </View>
               <Text style={styles.previewNote}>Tap or drag on the preview to place the text.</Text>
+              <Text style={styles.sectionLabel}>Direction</Text>
+              <View style={styles.fontRow}>
+                {OVERLAY_ORIENTATIONS.map((option) => {
+                  const active = orientation === option.id;
+                  return (
+                    <Pressable
+                      key={option.id}
+                      style={[styles.fontChip, active && styles.fontChipActive]}
+                      onPress={() => setOrientation(option.id)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                    >
+                      <Text style={[styles.fontChipText, active && styles.fontChipTextActive]}>
+                        {option.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
               <Text style={styles.sectionLabel}>Font</Text>
               <View style={styles.fontRow}>
                 {OVERLAY_FONTS.map((option) => {

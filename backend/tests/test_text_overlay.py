@@ -84,6 +84,20 @@ def main():
     edge, _, _, _ = to.render_text_overlay(src, "Made With FrogPaper", x=5, y=-1)
     check("placement fractions clamp", len(edge) > 0)
 
+    # Orientation: vertical renders on a rotated layer, differs from
+    # horizontal, and the two vertical directions differ from each other.
+    vup, _, vw, vh = to.render_text_overlay(src, "Made With FrogPaper", orientation="vertical-up")
+    vdown, _, _, _ = to.render_text_overlay(src, "Made With FrogPaper", orientation="vertical-down")
+    check("vertical-up renders", len(vup) > 0 and (vw, vh) == (64, 96))
+    check("vertical differs from horizontal", vup != data and vdown != data)
+    check("up and down differ", vup != vdown)
+    junk_orient, _, _, _ = to.render_text_overlay(src, "Made With FrogPaper", orientation="sideways")
+    check("unknown orientation falls back to horizontal", junk_orient == data)
+    # Vertical is constrained by image height, so it can use bigger type than
+    # the same caption laid across a narrow frame.
+    vbig, _, _, _ = to.render_text_overlay(big, "Made With FrogPaper", orientation="vertical-up", font_size=120)
+    check("vertical honours font_size", len(vbig) > 0)
+
     # Alpha source stays PNG.
     rgba = make_image(mode="RGBA", fmt="PNG")
     pdata, pmime, _, _ = to.render_text_overlay(rgba, "hi", position="center")

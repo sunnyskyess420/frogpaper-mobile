@@ -566,7 +566,7 @@ export default function DetailScreen() {
   // "Add text": the backend draws the caption onto a copy and the styled
   // file lands in the phone gallery (source 'phone', *_styled_text name so it
   // files under the Styled bucket). The original is never touched.
-  const doApplyText = async ({ text, color, font, fontSize, x, y }) => {
+  const doApplyText = async ({ text, color, font, fontSize, orientation, x, y }) => {
     if (textBusy || !detail) {
       return;
     }
@@ -581,6 +581,7 @@ export default function DetailScreen() {
         color,
         font,
         fontSize,
+        orientation,
         placement: { x, y },
         existingNames: filenames,
         meta: localEntry ? localEntry.meta : null,

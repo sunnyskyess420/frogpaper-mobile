@@ -43,6 +43,15 @@ export const OVERLAY_DEFAULT_FONT = 'default';
 // x/y are 0..1 fractions of the image; the text centres on the point.
 export const OVERLAY_DEFAULT_PLACEMENT = { x: 0.82, y: 0.9 };
 
+// Text direction. Ids match ORIENTATIONS in backend/services/text_overlay.py:
+// horizontal, or vertical text reading bottom-to-top / top-to-bottom.
+export const OVERLAY_ORIENTATIONS = [
+  { id: 'horizontal', label: 'Across' },
+  { id: 'vertical-up', label: 'Reads up' },
+  { id: 'vertical-down', label: 'Reads down' },
+];
+export const OVERLAY_DEFAULT_ORIENTATION = 'horizontal';
+
 // Text size slider mapping: 0..1 -> font_size pixels sent to the backend
 // (clamped server-side to 10..160 anyway). Auto mode sends nothing and the
 // backend picks a size scaled to the image.
@@ -119,6 +128,7 @@ export async function applyTextOverlay({
   font = OVERLAY_DEFAULT_FONT,
   fontSize = null,
   placement = null,
+  orientation = OVERLAY_DEFAULT_ORIENTATION,
   existingNames = [],
   meta = null,
 }) {
@@ -138,6 +148,7 @@ export async function applyTextOverlay({
       color,
       font,
       fontSize,
+      orientation,
       ...(placement ? { x: placement.x, y: placement.y } : {}),
     });
     const image = response && response.image;
@@ -181,6 +192,8 @@ export default {
   OVERLAY_FONTS,
   OVERLAY_DEFAULT_FONT,
   OVERLAY_DEFAULT_PLACEMENT,
+  OVERLAY_ORIENTATIONS,
+  OVERLAY_DEFAULT_ORIENTATION,
   OVERLAY_FONT_MIN,
   OVERLAY_FONT_MAX,
   fontSizeFromSlider,

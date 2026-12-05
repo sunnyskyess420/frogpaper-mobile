@@ -916,6 +916,7 @@ def text_overlay():
     font = str(data.get("font") or "").strip() or None
     place_x = data.get("x")
     place_y = data.get("y")
+    orientation = str(data.get("orientation") or "").strip() or None
 
     image_bytes = None
     if is_json and data.get("filename"):
@@ -945,7 +946,7 @@ def text_overlay():
     try:
         rendered, mime_type, width, height = render_text_overlay(
             image_bytes, text, position=position, font_size=font_size, color=color, font=font,
-            x=place_x, y=place_y
+            x=place_x, y=place_y, orientation=orientation
         )
     except ValueError as exc:
         return _error_response(str(exc), 400)

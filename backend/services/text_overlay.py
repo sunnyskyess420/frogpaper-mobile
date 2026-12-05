@@ -31,6 +31,12 @@ POSITIONS = (
 )
 DEFAULT_POSITION = "bottom-right"
 
+# Text direction. Horizontal is the default; the vertical options render the
+# caption on a layer, rotate it, and composite - handy for spine-style
+# captions on the side of a wallpaper.
+ORIENTATIONS = ("horizontal", "vertical-up", "vertical-down")
+DEFAULT_ORIENTATION = "horizontal"
+
 # Caption colours offered by the app, as hex. The backend accepts any CSS
 # colour name or #rrggbb via ImageColor, but the sheet only sends these.
 OVERLAY_COLORS = ("#ffffff", "#111111", "#ffd54a", "#4dd0e1", "#f48fb1", "#81c784")
@@ -143,7 +149,7 @@ def _fraction(value, label):
     return max(0.0, min(1.0, f))
 
 
-def render_text_overlay(image_bytes, text, position=DEFAULT_POSITION, font_size=None, color=None, font=None, x=None, y=None):
+def render_text_overlay(image_bytes, text, position=DEFAULT_POSITION, font_size=None, color=None, font=None, x=None, y=None, orientation=None):
     """Draw ``text`` onto ``image_bytes`` and return the result.
 
     Returns ``(data: bytes, mime_type: str, width: int, height: int)``.
@@ -168,6 +174,7 @@ def render_text_overlay(image_bytes, text, position=DEFAULT_POSITION, font_size=
     # point, then clamps inside the frame like every preset does.
     place_x = _fraction(x, "x")
     place_y = _fraction(y, "y")
+    orient = orientation if orientation in ORIENTATIONS else DEFAULT_ORIENTATION
 
     try:
         img = Image.open(io.BytesIO(image_bytes))
@@ -196,7 +203,10 @@ def render_text_overlay(image_bytes, text, position=DEFAULT_POSITION, font_size=
             raise ValueError("font_size must be a number.")
         base_size = max(MIN_FONT_SIZE, min(MAX_FONT_SIZE, base_size))
 
-    font_obj, used_size = _fit_font_size(draw, cleaned, width, base_size, family)
+    # Vertical captions are constrained by the image's HEIGHT (they run down
+    # the frame), horizontal ones by its width.
+    constraint = height if orient != "horizontal" else width
+    font_obj, used_size = _fit_font_size(draw, cleaned, constraint, base_size, family)
     if font_obj is None:
         raise ValueError("No usable font is available on this server.")
 
@@ -204,6 +214,26 @@ def render_text_overlay(image_bytes, text, position=DEFAULT_POSITION, font_size=
     text_w = bbox[2] - bbox[0]
     text_h = bbox[3] - bbox[1]
     pad = max(_MIN_PADDING, int(min(width, height) * _PADDING_RATIO))
+
+    # Fill in the chosen colour with an outline in the opposite brightness:
+    # readable on light and dark wallpapers alike, which is the whole point
+    # of a caption. stroke_width scales gently with the font.
+    outline_rgb = (255, 255, 255) if _luminance(fill_rgb) < 140 else (0, 0, 0)
+    outline = max(1, used_size // 14)
+    fill = fill_rgb + (255,)
+    stroke_fill = outline_rgb + (220,)
+
+    layer = None
+    if orient != "horizontal":
+        # Draw the caption on its own transparent layer with margin for the
+        # outline, rotate it, and treat the rotated box as the text size for
+        # placement. vertical-up reads bottom-to-top, vertical-down top-to-bottom.
+        margin = outline * 2 + 4
+        layer = Image.new("RGBA", (text_w + 2 * margin, text_h + 2 * margin), (0, 0, 0, 0))
+        ldraw = ImageDraw.Draw(layer)
+        ldraw.text((margin, margin), cleaned, font=font_obj, fill=fill, stroke_width=outline, stroke_fill=stroke_fill)
+        layer = layer.rotate(90 if orient == "vertical-up" else -90, expand=True, resample=Image.BICUBIC)
+        text_w, text_h = layer.size
 
     if place_x is not None and place_y is not None:
         x = place_x * width - text_w / 2
@@ -225,19 +255,17 @@ def render_text_overlay(image_bytes, text, position=DEFAULT_POSITION, font_size=
     x = max(0, min(x, max(0, width - text_w)))
     y = max(0, min(y, max(0, height - text_h)))
 
-    # Fill in the chosen colour with an outline in the opposite brightness:
-    # readable on light and dark wallpapers alike, which is the whole point
-    # of a caption. stroke_width scales gently with the font.
-    outline_rgb = (255, 255, 255) if _luminance(fill_rgb) < 140 else (0, 0, 0)
-    outline = max(1, used_size // 14)
-    draw.text(
-        (x, y),
-        cleaned,
-        font=font_obj,
-        fill=fill_rgb + (255,),
-        stroke_width=outline,
-        stroke_fill=outline_rgb + (220,),
-    )
+    if layer is not None:
+        img.alpha_composite(layer, (int(round(x)), int(round(y))))
+    else:
+        draw.text(
+            (x, y),
+            cleaned,
+            font=font_obj,
+            fill=fill,
+            stroke_width=outline,
+            stroke_fill=stroke_fill,
+        )
 
     out = io.BytesIO()
     if had_alpha:
