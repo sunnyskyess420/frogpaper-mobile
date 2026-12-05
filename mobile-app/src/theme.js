@@ -1,9 +1,10 @@
 // Shared design tokens and the app's themes.
 //
-// Four palettes ship here: the classic frog green, the Halloween Edition
-// (pumpkin orange on a haunted purple night), Tide (deep sea blue and cyan) and
-// Blossom (plum night and pink). Settings -> Appearance switches between them at
-// runtime, and the choice is remembered on the phone.
+// Six palettes ship here: the classic frog green, the Halloween Edition
+// (pumpkin orange on a haunted purple night), Christmas (pine green and
+// tree-light gold), Tide (deep sea blue and cyan), Blossom (plum night and
+// pink) and Daylight (the one light palette). Settings -> Appearance switches
+// between them at runtime, and the choice is remembered on the phone.
 //
 // How a switch reaches a stylesheet: every screen builds its styles through
 // themedStyles() instead of StyleSheet.create(). That returns a proxy which
@@ -68,6 +69,28 @@ const halloween = {
   dangerStrong: '#7F1D1D',
   onImage: '#FFFFFF',
   onImageMuted: '#D9CFC2',
+};
+
+const christmas = {
+  bg: '#0B1F14', // deep pine night
+  card: '#12291B', // cedar
+  cardAlt: '#0E2118', // recessed bough
+  border: '#2E5C3F',
+  text: '#FBF3E4', // warm candlelight cream
+  muted: '#9DBFA9', // sage
+  accent: '#FBBF24', // tree-light gold
+  accentDim: '#B45309', // amber ember
+  danger: '#F87171', // Santa red
+  warn: '#FB923C', // fireplace orange
+  control: '#1A3524',
+  controlBorder: '#40603F',
+  noticeBg: '#2A1A0E', // warm chestnut wash
+  onControl: '#FDF6E9',
+  dangerBg: '#2A1520',
+  dangerText: '#FFE0DC',
+  dangerStrong: '#7F1D1D',
+  onImage: '#FFFFFF',
+  onImageMuted: '#CFE0D2',
 };
 
 const ocean = {
@@ -144,6 +167,7 @@ const daylight = {
 // whether the status bar and the navigator should go light-on-dark or dark-on-light.
 export const THEMES = [
   { id: 'halloween', label: 'Halloween', palette: halloween, scheme: 'dark' },
+  { id: 'christmas', label: 'Christmas', palette: christmas, scheme: 'dark' },
   { id: 'classic', label: 'Frog green', palette: classic, scheme: 'dark' },
   { id: 'ocean', label: 'Tide', palette: ocean, scheme: 'dark' },
   { id: 'sakura', label: 'Blossom', palette: sakura, scheme: 'dark' },
