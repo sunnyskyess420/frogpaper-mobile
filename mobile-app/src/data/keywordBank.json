@@ -6,7 +6,25 @@
     "peeker frog": "curious peeker frog peeking from behind",
     "glowing frog": "bioluminescent glowing frog",
     "desert frog": "hardy desert frog in sand dunes",
-    "red-eyed frog": "striking red-eyed tree frog"
+    "red-eyed frog": "striking red-eyed tree frog",
+    "santa claus": "jolly santa claus in red suit with white beard",
+    "reindeer": "majestic reindeer with antlers in the snow",
+    "rudolph the red-nosed reindeer": "rudolph the red-nosed reindeer with glowing red nose",
+    "snowman": "cheerful snowman with carrot nose and scarf",
+    "gingerbread house": "whimsical gingerbread house with candy decorations",
+    "gingerbread man": "cheerful gingerbread man with icing decorations",
+    "christmas tree": "decorated christmas tree with glowing lights and ornaments",
+    "decorated christmas tree": "glowing decorated christmas tree with ornaments and star",
+    "nutcracker": "classic wooden nutcracker soldier",
+    "snow globe": "ornate snow globe with tiny winter village inside",
+    "stocking": "festive knitted stocking with candy canes",
+    "candy canes": "striped candy canes on snowy branch",
+    "mistletoe": "festive mistletoe with red berries",
+    "sleigh": "wooden sleigh with presents in the snow",
+    "polar bear": "majestic polar bear standing in snow",
+    "penguin": "adorable penguin on an ice floe",
+    "cozy christmas cabin": "cozy log cabin with warm glowing windows in snow",
+    "winter village": "snowy village with warm lit windows at dusk"
   },
   "subjects": [
     "frog",
@@ -138,7 +156,25 @@
     "void walker",
     "voodoo shaman",
     "witch",
-    "wolf"
+    "wolf",
+    "santa claus",
+    "reindeer",
+    "rudolph the red-nosed reindeer",
+    "snowman",
+    "gingerbread house",
+    "gingerbread man",
+    "christmas tree",
+    "decorated christmas tree",
+    "nutcracker",
+    "snow globe",
+    "stocking",
+    "candy canes",
+    "mistletoe",
+    "sleigh",
+    "polar bear",
+    "penguin",
+    "cozy christmas cabin",
+    "winter village"
   ],
   "styles": [
     "cyberpunk",
@@ -552,6 +588,11 @@
     "underwater research station",
     "victorian greenhouse",
     "viking longhouse by sea",
-    "wizard tower"
+    "wizard tower",
+    "snowy village at night",
+    "northern lights over snowy forest",
+    "christmas market square",
+    "winter village square",
+    "snowy cabin porch at dusk"
   ]
 }

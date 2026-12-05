@@ -1,6 +1,24 @@
 {
-  "mode": ["Stylized", "Realistic", "Painterly", "Cinematic", "Minimalist"],
+  "mode": [
+    "Stylized",
+    "Realistic",
+    "Painterly",
+    "Cinematic",
+    "Minimalist"
+  ],
   "subject": [
+    "santa claus",
+    "reindeer",
+    "rudolph the red-nosed reindeer",
+    "snowman",
+    "gingerbread house",
+    "gingerbread man",
+    "christmas tree",
+    "decorated christmas tree",
+    "nutcracker",
+    "snow globe",
+    "polar bear",
+    "penguin",
     "cozy cabin in the woods",
     "glowing deer",
     "stag",
@@ -14,6 +32,11 @@
     "crimson forest landscape"
   ],
   "setting": [
+    "snowy village at night",
+    "northern lights over snowy forest",
+    "christmas market square",
+    "winter village square",
+    "snowy cabin porch at dusk",
     "alpine meadow at sunrise",
     "alpine lake at sunrise",
     "frozen tundra lake",
