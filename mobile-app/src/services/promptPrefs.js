@@ -13,6 +13,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export const SMART_NEGATIVES_KEY = '@frogpaper/smartNegatives';
 export const SUBJECT_LITERAL_KEY = '@frogpaper/subjectLiteral';
+export const CHRISTMAS_PACK_KEY = '@frogpaper/christmasPack';
 
 async function loadBool(key, fallback) {
   try {
@@ -51,4 +52,12 @@ export function loadSubjectLiteral() {
 
 export function saveSubjectLiteral(value) {
   return saveBool(SUBJECT_LITERAL_KEY, !!value);
+}
+
+export function loadChristmasPack() {
+  return loadBool(CHRISTMAS_PACK_KEY, false);
+}
+
+export function saveChristmasPack(value) {
+  return saveBool(CHRISTMAS_PACK_KEY, !!value);
 }

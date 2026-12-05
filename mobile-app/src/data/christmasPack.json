@@ -1,0 +1,73 @@
+{
+  "mode": ["Stylized", "Realistic", "Painterly", "Cinematic", "Minimalist"],
+  "subject": [
+    "cozy cabin in the woods",
+    "glowing deer",
+    "stag",
+    "owl",
+    "fox",
+    "wolf",
+    "raven",
+    "cat",
+    "bear",
+    "misty pine forest",
+    "crimson forest landscape"
+  ],
+  "setting": [
+    "alpine meadow at sunrise",
+    "alpine lake at sunrise",
+    "frozen tundra lake",
+    "medieval market square",
+    "gothic cathedral interior"
+  ],
+  "style": [
+    "cottagecore",
+    "stained glass",
+    "oil painting",
+    "watercolor",
+    "painterly realism",
+    "vintage sepia",
+    "gouache",
+    "impressionist"
+  ],
+  "lighting": [
+    "candlelight",
+    "lantern light",
+    "fire torchlight",
+    "embers glowing through fog",
+    "arctic aurora",
+    "golden hour",
+    "moonlight",
+    "soft diffused light",
+    "bare bulb warmth"
+  ],
+  "color": [
+    "crimson red",
+    "deep forest green",
+    "golden mist",
+    "silver chrome",
+    "ember orange",
+    "moonlit blue",
+    "pastel dream"
+  ],
+  "mood": [
+    "cozy",
+    "joyful",
+    "warm",
+    "nostalgic",
+    "whimsical",
+    "peaceful",
+    "radiant",
+    "blissful"
+  ],
+  "atmosphere": [
+    "snow",
+    "snowy tundra",
+    "candlelit warmth",
+    "embers in air",
+    "arctic aurora",
+    "soft dreamy haze",
+    "swirling stardust",
+    "morning haze"
+  ]
+}

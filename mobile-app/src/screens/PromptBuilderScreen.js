@@ -75,7 +75,13 @@ import {
   sessionRecipe,
 } from '../services/sessionStore';
 import SessionSheet from '../components/SessionSheet';
-import { loadSubjectLiteral, saveSubjectLiteral } from '../services/promptPrefs';
+import {
+  loadChristmasPack,
+  loadSubjectLiteral,
+  saveChristmasPack,
+  saveSubjectLiteral,
+} from '../services/promptPrefs';
+import { christmasCombo, filterPackOptions } from '../services/christmasPack';
 import { promptCheck } from '../services/promptAudit';
 import { colors, radii, spacing, themedStyles, useTheme } from '../theme';
 
@@ -93,6 +99,11 @@ const ROWS = [
   { key: 'mood', label: 'Mood', options: MOOD_OPTIONS },
   { key: 'atmosphere', label: 'Atmosphere', options: ATMOSPHERE_OPTIONS },
 ];
+
+// Row key -> its bank list, for the Christmas pack's Randomise draw.
+const ROW_OPTIONS = Object.fromEntries(
+  ROWS.filter((row) => row.options).map((row) => [row.key, row.options]),
+);
 
 // Long lists get a filter field above them; short ones (a mode's ten names, a
 // recipe's five) do not need one.
@@ -180,6 +191,7 @@ export default function PromptBuilderScreen() {
   // screen has always had), bank aliases expand it ("tree frog" -> "detailed
   // tree frog on branch"). Persisted.
   const [subjectLiteral, setSubjectLiteral] = useState(false);
+  const [xmasPack, setXmasPack] = useState(false);
 
   // Prompt check sheet + a strengthened-prompt override. The override is what
   // "Use this prompt" sends instead of the composed text; Reset clears it.
@@ -214,11 +226,12 @@ export default function PromptBuilderScreen() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const [saved, recentMap, pinMap, literal] = await Promise.all([
+      const [saved, recentMap, pinMap, literal, pack] = await Promise.all([
         loadSelection(),
         loadRecents(),
         loadPinMap(),
         loadSubjectLiteral(),
+        loadChristmasPack(),
       ]);
       if (cancelled) {
         return;
@@ -226,6 +239,7 @@ export default function PromptBuilderScreen() {
       setRecents(recentMap);
       setPins(pinMap);
       setSubjectLiteral(literal);
+      setXmasPack(pack);
       setSelection((current) => ({ ...current, ...saved }));
       hydrated.current = true;
     })();
@@ -352,7 +366,7 @@ export default function PromptBuilderScreen() {
       }
       return {
         title: row.label,
-        options: row.options,
+        options: xmasPack ? filterPackOptions(row.key, row.options) : row.options,
         value: selection[row.key],
         recentKey: `row:${row.key}`,
         pick: (value) => {
@@ -446,7 +460,16 @@ export default function PromptBuilderScreen() {
     setSheet(null);
   };
 
-  const randomise = () => setSelection(randomCombo());
+  const randomise = () =>
+    setSelection(xmasPack ? christmasCombo(ROW_OPTIONS) : randomCombo());
+
+  const toggleChristmasPack = () => {
+    setXmasPack((current) => {
+      const next = !current;
+      saveChristmasPack(next);
+      return next;
+    });
+  };
   const rollAll = () => setRecipeValues(rollRecipe(recipe));
 
   const clearAll = () => {
@@ -766,6 +789,26 @@ export default function PromptBuilderScreen() {
           </View>
         </Pressable>
 
+        {/* Christmas pack narrows every row's option sheet to festive picks and
+            keeps Randomise inside the pack. Rows only - recipe slots come from
+            the recipe's own lists. */}
+        {!recipe && (
+          <Pressable
+            style={[styles.row, xmasPack && styles.rowActive]}
+            onPress={toggleChristmasPack}
+            accessibilityRole="button"
+            accessibilityState={{ selected: xmasPack }}
+          >
+            <Text style={styles.rowLabel}>🎄 Christmas pack</Text>
+            <View style={styles.rowValueWrap}>
+              <Text style={[styles.rowValue, !xmasPack && styles.rowValueEmpty]}>
+                {xmasPack ? 'On' : 'Off'}
+              </Text>
+              <Text style={styles.rowChevron}>▸</Text>
+            </View>
+          </Pressable>
+        )}
+
         {recipe ? (
           <>
             {recipe.description ? (
@@ -898,7 +941,7 @@ export default function PromptBuilderScreen() {
             disabled={recipe ? !recipeIsUsable(recipe) : false}
           >
             <Text style={styles.secondaryButtonText}>
-              {recipe ? (recipeIsUsable(recipe) ? '🎲 Roll all' : 'Ready to use') : '🎲 Randomise'}
+              {recipe ? (recipeIsUsable(recipe) ? '🎲 Roll all' : 'Ready to use') : xmasPack ? '🎄 Randomise' : '🎲 Randomise'}
             </Text>
           </Pressable>
           <Pressable style={styles.secondaryButton} onPress={clearAll}>
