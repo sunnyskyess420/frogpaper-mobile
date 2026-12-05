@@ -10,7 +10,7 @@ import Slider from './Slider';
 
 const PAD_COLS = 20;
 const PAD_ROWS = 12;
-const PAD_HEIGHT = 100;
+const PAD_HEIGHT = 90;
 const HUE_STEPS = 36;
 
 function clamp01(v) {

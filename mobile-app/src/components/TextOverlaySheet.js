@@ -34,7 +34,7 @@ import {
 } from '../services/textOverlay';
 import { colors, radii, spacing, themedStyles, useTheme } from '../theme';
 
-const PREVIEW_HEIGHT = 160;
+const PREVIEW_HEIGHT = 140;
 
 function clamp01(v) {
   return Math.max(0, Math.min(1, v));
@@ -178,8 +178,7 @@ export default function TextOverlaySheet({
           >
             <Text style={styles.sheetTitle}>Add text</Text>
             <Text style={styles.intro}>
-              Drawn onto a copy of this wallpaper and saved on this phone - the
-              original is not changed.
+              Drawn on a copy - the original stays untouched.
             </Text>
             <ScrollView
               style={styles.scroll}
@@ -321,7 +320,7 @@ const styles = themedStyles(() => ({
     borderColor: colors.border,
     borderWidth: 1,
     paddingTop: spacing.md,
-    maxHeight: '88%',
+    maxHeight: '92%',
   },
   sheetTitle: {
     color: colors.text,
@@ -358,7 +357,8 @@ const styles = themedStyles(() => ({
     letterSpacing: 0.6,
     textTransform: 'uppercase',
     paddingHorizontal: spacing.lg,
-    marginTop: spacing.md,
+    marginTop: spacing.sm,
+    marginBottom: -spacing.xs,
   },
   fontRow: {
     flexDirection: 'row',
