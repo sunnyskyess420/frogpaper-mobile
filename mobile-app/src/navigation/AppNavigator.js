@@ -30,6 +30,7 @@ import HomeScreen from '../screens/HomeScreen';
 import PromptBuilderScreen from '../screens/PromptBuilderScreen';
 import SettingsScreen from '../screens/SettingsScreen';
 import HistoryScreen from '../screens/HistoryScreen';
+import ChatScreen from '../screens/ChatScreen';
 
 // Shared by the tab headers and the stack-push headers so a Build header
 // looks exactly like a Home header. colours.card is the header background,
@@ -151,6 +152,7 @@ export default function AppNavigator() {
       <Stack.Screen name="Build" component={PromptBuilderScreen} options={{ title: 'Build' }} />
       <Stack.Screen name="Detail" component={DetailScreen} options={{ title: 'Detail' }} />
       <Stack.Screen name="History" component={HistoryScreen} options={{ title: 'Prompt history' }} />
+      <Stack.Screen name="Chat" component={ChatScreen} options={{ title: 'Community chat' }} />
     </Stack.Navigator>
   );
 }

@@ -389,6 +389,11 @@ export default function HomeScreen() {
       onPress: () => navigation.navigate('History'),
     },
     {
+      label: 'Community chat',
+      sub: 'Talk with other FrogPaper users in The Pond',
+      onPress: () => navigation.navigate('Chat'),
+    },
+    {
       label: 'Settings',
       sub: updateReady
         ? 'A new version of FrogPaper is ready - open Settings to get it'
