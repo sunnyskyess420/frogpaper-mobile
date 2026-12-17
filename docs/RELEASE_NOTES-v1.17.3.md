@@ -19,7 +19,7 @@ A quick fix for the community chat on edge-to-edge devices.
 - Release APK: built, signed with the release key (CN=FrogPaper) and verified
   with `aapt` + `apksigner verify`.
 
-APK SHA-256: <!-- fill in from the signed build output -->
+APK SHA-256: `0f5a78592796e079d8da8749b877477414949c0bb965300d2e70d27033c55d83`
 
 ## Install
 
