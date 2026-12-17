@@ -27,8 +27,10 @@ actually see it on a phone home screen.
   unrelated to this release.
 - `npm run check:versions` - 8/8; `app.json`, `package.json` and
   `android/app/build.gradle` agree on **1.17.1 / versionCode 60**.
-- Release APK: **not built in this session** - build, sign with the release key
-  and verify with `apksigner` before publishing.
+- Release APK: built, signed with the release key (CN=FrogPaper, SHA-256
+  `f59a1728b2c14921358137277d596125845b0a83f7e45aaf9c54137307bc0644`)
+  and verified with `aapt` (versionCode 60 / versionName 1.17.1) and
+  `apksigner verify`.
 
 ## Install
 
@@ -38,4 +40,4 @@ actually see it on a phone home screen.
 3. Install over an existing FrogPaper install - this build is signed with the
    same release key, so there is no need to uninstall first.
 
-APK SHA-256: <!-- fill in from the signed build output -->
+APK SHA-256: DA737FE5E0B03FCFA5D32856447B83B5FAF81ABF0F429607CB155328A59CBC0B
