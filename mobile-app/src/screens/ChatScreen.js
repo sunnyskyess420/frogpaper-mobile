@@ -7,6 +7,7 @@
 // flag, panel size), and javaScriptEnabled for Firebase.
 import React, { useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { colors, themedStyles, useTheme } from '../theme';
 
@@ -16,6 +17,11 @@ export default function ChatScreen() {
   // Colours live in the themed styles below; this re-renders on a switch.
   useTheme();
   const [failed, setFailed] = useState(false);
+  // The app draws edge-to-edge, so the system navigation bar (back / home /
+  // recents, or the gesture pill) sits on top of the WebView. Without this
+  // padding the chat's input row lands underneath those buttons and cannot
+  // be typed into.
+  const insets = useSafeAreaInsets();
 
   if (failed) {
     return (
@@ -32,6 +38,7 @@ export default function ChatScreen() {
   }
 
   return (
+    <View style={[styles.webview, { paddingBottom: insets.bottom }]}>
     <WebView
       source={{ uri: CHAT_URL }}
       style={styles.webview}
@@ -48,6 +55,7 @@ export default function ChatScreen() {
         if (event.nativeEvent.statusCode >= 500) setFailed(true);
       }}
     />
+    </View>
   );
 }
 
