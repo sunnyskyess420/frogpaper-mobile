@@ -34,15 +34,26 @@ log = logging.getLogger("frogpaper.generation")
 POLLINATIONS_ENDPOINT = "https://image.pollinations.ai/prompt/{prompt}"
 DEFAULT_MODEL = "flux"
 
+# Phone launchers stack app icons and the dock across the lower part of the
+# home screen, so a focal point painted low disappears behind them. Every
+# prompt asks for the subject centred in the frame with the bottom kept calm
+# instead. Gemini sends its own prompt (it does not go through
+# _compose_prompt), so it appends this sentence there too.
+FOCAL_PLACEMENT_SENTENCE = (
+    "Main subject and focal point centered in the middle of the image, not "
+    "at the bottom, with a calm uncluttered lower area so phone home-screen "
+    "icons do not cover the subject."
+)
+
 # Quality boosters appended to every Pollinations prompt. The model reacts
 # strongly to style guidance, and wallpapers specifically need vertical
 # composition + detail cues to look good on a phone screen.
 POLLINATIONS_QUALITY_SUFFIX = (
     ". Breathtaking professional phone wallpaper, one strong clear focal "
-    "point, generous negative space, rich saturated colors with cinematic "
-    "color grading, dramatic atmospheric lighting, sense of depth and "
-    "scale, intricate detail, masterpiece quality, 8k, clean edges "
-    "suitable for a phone home screen"
+    "point. " + FOCAL_PLACEMENT_SENTENCE + " Generous negative space, rich "
+    "saturated colors with cinematic color grading, dramatic atmospheric "
+    "lighting, sense of depth and scale, intricate detail, masterpiece "
+    "quality, 8k, clean edges suitable for a phone home screen"
 )
 
 # Subject-aware boosters. Flux renders animals inconsistently from bare
@@ -1253,9 +1264,9 @@ def generate_image_gemini(
     images_dir = Path(images_dir)
     images_dir.mkdir(parents=True, exist_ok=True)
 
-    effective_prompt = prompt
+    effective_prompt = f"{prompt}. {FOCAL_PLACEMENT_SENTENCE}"
     if negative_prompt:
-        effective_prompt = f"{prompt}. Avoid: {negative_prompt}."
+        effective_prompt = f"{effective_prompt} Avoid: {negative_prompt}."
     aspect_ratio = _aspect_ratio_for(width, height)
     primary = model or GEMINI_IMAGE_MODEL
     models_to_try = _gemini_model_candidates(api_key, primary)
