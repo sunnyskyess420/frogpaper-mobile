@@ -5,20 +5,22 @@ the sandbox rebuild and live verification session, then again after the
 standalone APK build sessions (commits 7545e15 -> 44edaed -> 1ecfc78).
 Updated 2026-09-10 after cloud independence and generation UX hardening tasks.
 
-## Current status - 2026-11-22 - THIS SECTION SUPERSEDES EVERYTHING BELOW
+## Current status - 2026-12-17 - THIS SECTION SUPERSEDES EVERYTHING BELOW
 
-App **1.14.1** / versionCode 57, backend 1.9.45. Since the 1.9.x snapshot below the
+App **1.17.1** / versionCode 60, backend 1.9.47. Since the 1.9.x snapshot below the
 app gained the audit/security work of 1.13.x (BYOK keys in secure storage, prompt
-redaction in logs, a per-device rate limit) and then **1.14.0**: five runtime themes
-incl. a light one, filter + Recent chips in every Build picker, undoable Clear all,
-a remembered Build selection, the Recipes picker wired up again, an in-app prompt
-guide under Settings -> Help (1.14.1), and screen-level check suites (`check:ui`, `check:screens`) so a screen can no longer ship with a
-piece of its JSX missing.
+redaction in logs, a per-device rate limit), the five runtime themes (1.14.0),
+the desktop's full prompt banks, gallery filters, bulk export, recipe import/export,
+the cancellable generation queue and in-app APK updates (1.16.0), then text
+overlays, the Christmas theme/pack, smart negatives, the prompt check and the
+tidied gallery header (1.17.0). **1.17.1** is a backend-led patch release: the
+wallpaper prompt now centres the main subject and focal point in the frame, clear
+of the home-screen icons and dock (backend 1.9.47, live on Render); the APK itself
+carries the version bump.
 
 Phase status is unchanged otherwise: the plan was written for a phone-only MVP and
 the app has outgrown it. Still missing on purpose or by cost: batch generation,
-style transfer, text overlay, background wallpaper rotation, store submission,
-and iOS.
+style transfer, background wallpaper rotation, store submission, and iOS.
 
 ---
 

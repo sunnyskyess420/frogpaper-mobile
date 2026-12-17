@@ -1,5 +1,9 @@
 # START HERE NEXT TIME
 
+> **Historical snapshot (2026-10-18).** For the current release see `README.md`,
+> `docs/RELEASE_NOTES-v1.17.1.md` and `docs/PLAN_STATUS.md`. Current: app
+> **1.17.1** (versionCode 60), backend **1.9.47** live on Render.
+
 Last updated: **2026-10-18** (this file replaces earlier notes; older
 versions are in the git history).
 

@@ -12,7 +12,7 @@ AI wallpaper studio for Android. Generate phone wallpapers from a text prompt or
 build them from dropdowns, keep them on the phone where they cannot be lost, and
 rotate them as your wallpaper.
 
-**Versions:** app **1.17.0** (versionCode 59) · backend **1.9.46**.
+**Versions:** app **1.17.1** (versionCode 60) · backend **1.9.47**.
 They move independently - the backend version changes when the API changes, the
 app version when the APK changes.
 
@@ -20,6 +20,15 @@ app version when the APK changes.
 · [landing page](https://sunnyskyess420.github.io/frogpaper-website/)
 
 ## What it does
+
+### New in 1.17.1
+
+- **Centered wallpaper focal point** - generated wallpapers now put the main
+  subject and focal point in the middle of the image, with a calm uncluttered
+  lower area, instead of low in the frame where phone home-screen icons and
+  the dock cover it. Prompt-only change on the backend (1.9.47), so no app
+  UI changed; it applies to every engine - Pollinations, Hugging Face,
+  Replicate and Gemini.
 
 ### New in 1.17.0
 
@@ -342,12 +351,22 @@ react-test-renderer) to load the app's ESM/JSX modules directly.
 | `npm run check:byok` | BYOK keys via secure storage, web fallback, migration (30) |
 | `python backend/tests/test_filenames.py` | searchable filename slugs (17) |
 | `python backend/tests/test_subject_enhancer.py` | prompt building + frog variety (98) |
+| `python backend/tests/test_focal_placement.py` | centred focal point cue in every provider prompt (12) |
 | `python backend/tests/test_storage.py` | storage layer, routes, S3 via a fake bucket (131) |
 | `python backend/tests/test_provider_chain.py` | provider wiring + fallbacks (17) |
 | `python backend/tests/test_wallpaper_fit.py` | tall-wallpaper geometry (14) |
 
 The two provider/wallpaper scripts talk to the *running* server paths and need
 `backend/access_key.txt` moved aside temporarily (they do not send the key).
+
+## Verified for 1.17.1 (2026-12-17)
+
+| Check | Result |
+|-------|--------|
+| Backend prompt tests | PASS - focal placement 12, subject enhancer 98, filenames 17 |
+| App checks (the `check:*` suites) | 27 of 28 suites pass; `check:theme` has 2 pre-existing failures (raw hex colours in GalleryScreen / HistoryScreen / ColorPicker / Slider / TextOverlaySheet; themedStyles bypass in ColorPicker / Slider) |
+| Version check (`check:versions`) | PASS - 8/8; app.json, package.json and build.gradle agree on 1.17.1 / versionCode 60 |
+| Release APK | **NOT BUILT for 1.17.1** - build and sign with the release key, then verify with `apksigner` |
 
 ## Verified for 1.16.0 (2026-12-03)
 
