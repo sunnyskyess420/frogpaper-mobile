@@ -3,8 +3,8 @@
 // `track` is a React node rendered inside the track, so callers can draw a
 // hue gradient or a plain fill; the thumb is a circle that follows `value`.
 import React, { useRef, useState } from 'react';
-import { PanResponder, StyleSheet, View } from 'react-native';
-import { colors, radii } from '../theme';
+import { PanResponder, View } from 'react-native';
+import { colors, FIXED, radii, themedStyles } from '../theme';
 
 const THUMB = 22;
 const TRACK_HEIGHT = 26;
@@ -80,7 +80,7 @@ export default function Slider({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   root: {
     height: THUMB + 10,
     justifyContent: 'center',
@@ -102,6 +102,6 @@ const styles = StyleSheet.create({
     height: THUMB,
     borderRadius: THUMB / 2,
     borderWidth: 2,
-    borderColor: '#ffffff',
+    borderColor: FIXED.paper,
   },
-});
+}));

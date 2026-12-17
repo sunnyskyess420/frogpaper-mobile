@@ -76,8 +76,10 @@ const mocks = {
   },
   '../theme': {
     colors: { control: '#333', controlBorder: '#444', accent: '#fff' },
+    FIXED: { shadow: '#000000', ink: '#111111', paper: '#FFFFFF' },
     radii: { md: 8, pill: 999 },
     spacing: { xs: 4, sm: 8, md: 12, lg: 16 },
+    themedStyles: (factory) => factory(),
   },
   './Slider': function Slider() {
     return null;

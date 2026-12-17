@@ -69,7 +69,7 @@ import { exportImages, pickExportFolder } from '../services/bulkExport';
 import { hasSeenTip, markTipSeen } from '../services/coachTips';
 import { shuffleWallpaperOnce } from '../services/shuffle';
 import WallpaperImage from '../components/WallpaperImage';
-import { colors, radii, spacing, themedStyles, useTheme } from '../theme';
+import { colors, FIXED, radii, spacing, themedStyles, useTheme } from '../theme';
 
 const UNDO_MS = 5000;
 
@@ -2087,7 +2087,7 @@ const styles = themedStyles(() => ({
     alignItems: 'center',
     justifyContent: 'center',
     elevation: 4,
-    shadowColor: '#000',
+    shadowColor: FIXED.shadow,
     shadowOpacity: 0.3,
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 2 },

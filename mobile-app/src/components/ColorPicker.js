@@ -4,8 +4,8 @@
 // component is stateless - it derives HSV from `value` and reports hex
 // back through `onChange`.
 import React, { useRef, useState } from 'react';
-import { PanResponder, StyleSheet, View } from 'react-native';
-import { colors, radii, spacing } from '../theme';
+import { PanResponder, View } from 'react-native';
+import { colors, FIXED, radii, spacing, themedStyles } from '../theme';
 import Slider from './Slider';
 
 const PAD_COLS = 20;
@@ -155,7 +155,7 @@ export default function ColorPicker({ value, onChange }) {
           pointerEvents="none"
           style={[
             styles.marker,
-            { left: markerX - 7, top: markerY - 7, borderColor: hsv.v > 0.6 ? '#111111' : '#ffffff' },
+            { left: markerX - 7, top: markerY - 7, borderColor: hsv.v > 0.6 ? FIXED.ink : FIXED.paper },
           ]}
         />
       </View>
@@ -175,7 +175,7 @@ export default function ColorPicker({ value, onChange }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   root: {
     marginTop: spacing.xs,
   },
@@ -211,4 +211,4 @@ const styles = StyleSheet.create({
   hueStep: {
     flex: 1,
   },
-});
+}));

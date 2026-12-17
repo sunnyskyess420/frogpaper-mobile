@@ -112,8 +112,14 @@ function main() {
   console.log('theme');
 
   const themeSrc = fs.readFileSync(path.join(ROOT, 'src/theme.js'), 'utf8');
-  const palettes = parsePalettes(themeSrc);
+  // The text parser also matches helper objects (colors, FIXED) - keep only
+  // the objects the registry actually points at as palettes.
+  const parsed = parsePalettes(themeSrc);
   const registry = parseRegistry(themeSrc);
+  const palettes = {};
+  for (const entry of registry) {
+    if (parsed[entry.palette]) palettes[entry.palette] = parsed[entry.palette];
+  }
 
   // --- 1: structure -------------------------------------------------------
   const names = Object.keys(palettes);

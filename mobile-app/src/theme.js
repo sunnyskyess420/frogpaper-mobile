@@ -190,6 +190,18 @@ export function themeIds() {
 // A copy, not the palette itself, so callers cannot reach the raw objects.
 export const colors = { ...themeById(DEFAULT_THEME).palette };
 
+// Colors that must NOT follow the theme: drop shadows are black in every
+// palette, and picker/overlay chrome needs fixed light+dark pairs for
+// contrast against arbitrary image pixels or picked colours (the backdrop is
+// the content, not the app theme - same reason onImage stays near-white).
+// Object.freeze keeps the `const X = {` shape from matching the theme-check
+// palette parser, and makes the constants genuinely immutable.
+export const FIXED = Object.freeze({
+  shadow: '#000000',
+  ink: '#111111',
+  paper: '#FFFFFF',
+});
+
 let currentThemeId = DEFAULT_THEME;
 
 // Every themedStyles factory caches the stylesheet it built for one theme.

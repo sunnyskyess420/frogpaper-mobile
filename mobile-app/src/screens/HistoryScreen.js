@@ -19,7 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import api, { isOfflineError } from '../services/api';
 import { listLocalImages } from '../services/localGallery';
-import { colors, radii, spacing, themedStyles, useTheme } from '../theme';
+import { colors, FIXED, radii, spacing, themedStyles, useTheme } from '../theme';
 
 function dedupeBy(list, keyOf) {
   const seen = new Set();
@@ -316,7 +316,7 @@ const styles = themedStyles(() => ({
     alignItems: 'center',
     justifyContent: 'center',
     elevation: 4,
-    shadowColor: '#000',
+    shadowColor: FIXED.shadow,
     shadowOpacity: 0.3,
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 2 },

@@ -34,7 +34,7 @@ import {
   fontSizeFromSlider,
   sliderFromFontSize,
 } from '../services/textOverlay';
-import { colors, radii, spacing, themedStyles, useTheme } from '../theme';
+import { colors, FIXED, radii, spacing, themedStyles, useTheme } from '../theme';
 
 const PREVIEW_HEIGHT = 140;
 
@@ -47,11 +47,11 @@ function clamp01(v) {
 function markerGlyphColor(hex) {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
   if (!m) {
-    return '#ffffff';
+    return FIXED.paper;
   }
   const n = parseInt(m[1], 16);
   const lum = 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
-  return lum > 150 ? '#111111' : '#ffffff';
+  return lum > 150 ? FIXED.ink : FIXED.paper;
 }
 
 export default function TextOverlaySheet({
@@ -497,7 +497,7 @@ const styles = themedStyles(() => ({
     height: 22,
     borderRadius: 11,
     borderWidth: 2,
-    borderColor: '#ffffff',
+    borderColor: FIXED.paper,
     alignItems: 'center',
     justifyContent: 'center',
   },
