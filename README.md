@@ -12,7 +12,7 @@ AI wallpaper studio for Android. Generate phone wallpapers from a text prompt or
 build them from dropdowns, keep them on the phone where they cannot be lost, and
 rotate them as your wallpaper.
 
-**Versions:** app **1.17.1** (versionCode 60) · backend **1.9.47**.
+**Versions:** app **1.18.0** (versionCode 63) · backend **1.9.47**.
 They move independently - the backend version changes when the API changes, the
 app version when the APK changes.
 
@@ -20,6 +20,16 @@ app version when the APK changes.
 · [landing page](https://sunnyskyess420.github.io/frogpaper-website/)
 
 ## What it does
+
+### New in 1.18.0
+
+- **Simpler Home screen** - Home shows three cards: Generate a wallpaper, Browse
+  gallery and New wallpaper now. Prompt history, Community chat and Settings cards
+  are gone from Home.
+- **Community chat is a bottom tab** - Chat sits beside Home, Generate, Gallery and
+  Settings in the bottom tab bar.
+- **Prompt history is a regular Settings entry** - at the top of Settings, same
+  card look as the other cards; tap it to open Prompt history.
 
 ### New in 1.17.1
 
