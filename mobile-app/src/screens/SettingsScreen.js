@@ -12,7 +12,7 @@ import {
   Linking,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFocusEffect, useRoute } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import api, {
   discoverBaseUrl,
   getBaseUrl,
@@ -65,6 +65,7 @@ import {
   setFrequency,
   setSource,
 } from '../services/wallpaperRotation';
+import { shuffleWallpaperOnce } from '../services/shuffle';
 import { readLastChange } from '../services/rotationHistory';
 import { providerLabel } from '../services/providerInfo';
 import { favoriteImageCount } from '../services/imageFavorites';
@@ -171,6 +172,7 @@ function SettingsCard({ title, summary, summaryDotStyle, open, onPress, children
 export default function SettingsScreen() {
   // Colours live in the themed styles below; this re-renders on a switch.
   const { id: themeId, label: themeLabel, themes, setTheme } = useTheme();
+  const navigation = useNavigation();
   // The Build-screen guide, opened from the Help card below.
   const [guideVisible, setGuideVisible] = useState(false);
   // The Christmas pack lives here (a preference, not a build step) but is
@@ -527,6 +529,30 @@ export default function SettingsScreen() {
     setRotating(false);
   };
 
+  // ---- Shortcuts (small buttons that used to be cards on Home) ------------
+  // "New wallpaper now" sets a random wallpaper from the user's gallery, the
+  // same one-tap shuffle Home used to offer. The other three shortcuts are
+  // plain navigation: Gallery stays a bottom tab, History and Chat push on the
+  // root stack above the tabs.
+  const [shuffleNotice, setShuffleNotice] = useState(null);
+  const [shuffling, setShuffling] = useState(false);
+  const shuffleNow = useCallback(async () => {
+    if (shuffling) {
+      return;
+    }
+    setShuffling(true);
+    setShuffleNotice({ kind: 'ok', text: 'Setting a random wallpaper...' });
+    const result = await shuffleWallpaperOnce().catch((err) => ({
+      ok: false,
+      message: (err && err.message) || 'Could not change the wallpaper.',
+    }));
+    setShuffleNotice({
+      kind: result && result.ok ? 'ok' : 'error',
+      text: (result && result.message) || 'Could not change the wallpaper.',
+    });
+    setShuffling(false);
+  }, [shuffling]);
+
   // ---- Save location (phone gallery or an SD-card folder) -----------------
   // Only Android can pick a folder (Storage Access Framework); read the stored
   // choice on every platform so the row always shows where saves land.
@@ -722,8 +748,11 @@ export default function SettingsScreen() {
       : "Shows the list from the backend. That storage is wiped by every deploy, so the phone copy is the safer default.";
 
   // Which cards are expanded. Everyday settings start open; the technical
-  // cards start collapsed so Settings reads at a glance.
+  // cards start collapsed so Settings reads at a glance. Shortcuts is open by
+  // default so the small buttons that used to be big Home cards are easy to
+  // find straight away.
   const [openCards, setOpenCards] = useState({
+    shortcuts: true,
     connection: true,
     appearance: false,
     wallpaper: false,
@@ -1093,6 +1122,64 @@ export default function SettingsScreen() {
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
     >
+      <SettingsCard
+        title="Shortcuts"
+        summary="Gallery, new wallpaper, history & chat"
+        open={openCards.shortcuts}
+        onPress={() => toggleCard('shortcuts')}
+      >
+        <Text style={styles.hint}>
+          Small shortcuts to the rest of FrogPaper.
+        </Text>
+        <View style={styles.shortcutRow}>
+          <Pressable
+            style={styles.shortcutButton}
+            onPress={() => navigation.navigate('Gallery')}
+            accessibilityRole="button"
+            accessibilityLabel="Browse gallery"
+          >
+            <Text style={styles.shortcutButtonText}>Browse gallery</Text>
+          </Pressable>
+          <Pressable
+            style={styles.shortcutButton}
+            onPress={shuffleNow}
+            disabled={shuffling}
+            accessibilityRole="button"
+            accessibilityLabel="New wallpaper now"
+          >
+            <Text style={styles.shortcutButtonText}>
+              {shuffling ? 'Setting\u2026' : 'New wallpaper now'}
+            </Text>
+          </Pressable>
+          <Pressable
+            style={styles.shortcutButton}
+            onPress={() => navigation.navigate('History')}
+            accessibilityRole="button"
+            accessibilityLabel="Prompt history"
+          >
+            <Text style={styles.shortcutButtonText}>Prompt history</Text>
+          </Pressable>
+          <Pressable
+            style={styles.shortcutButton}
+            onPress={() => navigation.navigate('Chat')}
+            accessibilityRole="button"
+            accessibilityLabel="Community chat"
+          >
+            <Text style={styles.shortcutButtonText}>Community chat</Text>
+          </Pressable>
+        </View>
+        {shuffleNotice !== null && (
+          <Text
+            style={[
+              styles.shuffleNotice,
+              shuffleNotice.kind === 'error' ? styles.shuffleNoticeError : null,
+            ]}
+          >
+            {shuffleNotice.text}
+          </Text>
+        )}
+      </SettingsCard>
+
       <SettingsCard
         title="Connection"
         summary={state.loading ? 'Checking…' : online ? 'Connected' : 'Backend unreachable'}
@@ -2057,6 +2144,27 @@ const styles = themedStyles(() => ({
   buttonRow: {
     flexDirection: 'row',
     marginTop: spacing.md,
+  },
+  // Small pill buttons in the Shortcuts card - compact so they read as quick
+  // options, not the big action cards Home used to carry.
+  shortcutRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    marginTop: spacing.md,
+  },
+  shortcutButton: {
+    backgroundColor: colors.control,
+    borderColor: colors.controlBorder,
+    borderWidth: 1,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 8,
+  },
+  shortcutButtonText: {
+    color: colors.onControl,
+    fontSize: 13,
+    fontWeight: '700',
   },
   // ActivityIndicator + label shown inside a secondary button while it works.
   busyRow: {

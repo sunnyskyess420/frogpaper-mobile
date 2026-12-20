@@ -411,6 +411,83 @@ async function settingsHelp() {
   });
 }
 
+// --- Home stays minimal; the moved Home cards are small Shortcuts on Settings
+async function homeAndSettingsShortcuts() {
+  const theme = require(path.join(ROOT, 'src/theme.js'));
+  const navModule = mocks['@react-navigation/native'];
+  const originalUseNavigation = navModule.useNavigation;
+  const calls = [];
+  navModule.useNavigation = () => ({
+    navigate: (...args) => calls.push(args),
+    goBack: noop,
+    setOptions: noop,
+    addListener: () => noop,
+  });
+  try {
+    const HomeScreen = require(path.join(ROOT, 'src/screens/HomeScreen.js')).default;
+    let home;
+    await TestRenderer.act(async () => {
+      home = TestRenderer.create(h(theme.ThemeProvider, null, h(HomeScreen)));
+    });
+    await TestRenderer.act(async () => {});
+    const homeActions = all(home, 'TouchableOpacity').map((node) => textOf(node));
+    check(
+      'Home: only the Generate card is left',
+      homeActions.length === 1 && homeActions[0].includes('Generate a wallpaper'),
+      homeActions.join(' | ')
+    );
+    for (const moved of ['Browse gallery', 'New wallpaper now', 'Prompt history', 'Community chat']) {
+      check(`Home: ${moved} card is gone`, !homeActions.some((text) => text.includes(moved)));
+    }
+    await tap(all(home, 'TouchableOpacity')[0]);
+    check('Home: Generate card opens Generate', calls.some(([name]) => name === 'Generate'));
+    await TestRenderer.act(async () => {
+      home.unmount();
+    });
+
+    calls.length = 0;
+    const SettingsScreen = require(path.join(ROOT, 'src/screens/SettingsScreen.js')).default;
+    let settings;
+    await TestRenderer.act(async () => {
+      settings = TestRenderer.create(h(theme.ThemeProvider, null, h(SettingsScreen)));
+    });
+    await TestRenderer.act(async () => {});
+    const shortcuts = ['Browse gallery', 'New wallpaper now', 'Prompt history', 'Community chat'];
+    const shortcutNodes = all(settings, 'Pressable').filter((node) =>
+      shortcuts.includes(node.props.accessibilityLabel)
+    );
+    check(
+      'Settings: Shortcuts offers all four small buttons',
+      shortcutNodes.length === 4,
+      `${shortcutNodes.length}`
+    );
+    const pressShortcut = async (label) => {
+      const node = all(settings, 'Pressable').find((item) => item.props.accessibilityLabel === label);
+      await TestRenderer.act(async () => {
+        await node.props.onPress();
+      });
+      await TestRenderer.act(async () => {});
+    };
+    await pressShortcut('Browse gallery');
+    check('Settings: Browse gallery opens Gallery', calls.some(([name]) => name === 'Gallery'));
+    await pressShortcut('Prompt history');
+    check('Settings: Prompt history opens History', calls.some(([name]) => name === 'History'));
+    await pressShortcut('Community chat');
+    check('Settings: Community chat opens Chat', calls.some(([name]) => name === 'Chat'));
+    await pressShortcut('New wallpaper now');
+    const afterShuffle = textOf(settings.toJSON());
+    check(
+      'Settings: New wallpaper now reports a result',
+      /Setting|Wallpaper|wallpaper|Could not|No wallpapers|Shuffle/.test(afterShuffle)
+    );
+    await TestRenderer.act(async () => {
+      settings.unmount();
+    });
+  } finally {
+    navModule.useNavigation = originalUseNavigation;
+  }
+}
+
 async function run() {
   const screens = path.join(ROOT, 'src/screens');
   const components = path.join(ROOT, 'src/components');
@@ -443,6 +520,7 @@ async function run() {
 
   await settingsTheme();
   await settingsHelp();
+  await homeAndSettingsShortcuts();
 
   console.log(`\n${passes} passed, ${failures} failed`);
   process.exit(failures === 0 ? 0 : 1);

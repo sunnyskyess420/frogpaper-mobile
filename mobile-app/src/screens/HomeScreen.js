@@ -1,4 +1,7 @@
-// Home - landing screen with live backend status and quick actions.
+// Home - landing screen with live backend status and the main Generate action.
+// The rest of the destinations (gallery, shuffle, prompt history, community
+// chat, settings) live in Settings' Shortcuts card or the bottom tab bar, so a
+// first-time user faces one clear next step instead of six cards.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -21,13 +24,10 @@ import {
 } from '../services/wallpaperRotation';
 import { describeQueueRun, listQueue, processQueue } from '../services/generationQueue';
 import { colors, radii, spacing, themedStyles, useTheme } from '../theme';
-import { getGallerySource, PHONE as PHONE_SOURCE } from '../services/gallerySource';
-import { localImageCount } from '../services/localGallery';
-import { readCachedUpdate, refreshUpdateIfStale } from '../services/updateState';
+import { refreshUpdateIfStale } from '../services/updateState';
 import { RELEASES_URL, shouldPromptUpdate } from '../services/updateCheck';
 import { apkInstallSupported, installUpdate } from '../services/apkUpdate';
 import { hasSeenWelcome } from '../services/firstRun';
-import { shuffleWallpaperOnce } from '../services/shuffle';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Storage key for the version string the user dismissed with "Later" or
@@ -61,17 +61,9 @@ export default function HomeScreen() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const [status, setStatus] = useState({ state: 'checking', info: null });
-  // Subtitle for the gallery card. Null means the server wording, which is
-  // derived from the health check below.
-  const [phoneGallerySub, setPhoneGallerySub] = useState(null);
   // Guards the merged wallpaper rotation so it can only fire once per app
   // launch, no matter how often the backend check re-runs (pull-to-refresh).
   const rotationRanRef = useRef(false);
-
-  // A newer FrogPaper release has been seen (a small dot on the Settings card).
-  const [updateReady, setUpdateReady] = useState(false);
-  // Result text for the "New wallpaper now" button.
-  const [shuffleNotice, setShuffleNotice] = useState(null);
 
   // ---- One-time update prompt (per release version) ----------------------
   // The first launch after a newer release shows a modal. "Later" or
@@ -216,27 +208,10 @@ export default function HomeScreen() {
     }
   }, [runRotationOnce, runQueueOnce]);
 
-  // The gallery source decides what this card advertises: the phone's own store,
-  // or the server's count from the health check.
-  const refreshGallerySub = useCallback(async () => {
-    try {
-      const source = await getGallerySource();
-      if (source !== PHONE_SOURCE) {
-        setPhoneGallerySub(null);
-        return;
-      }
-      const count = await localImageCount();
-      setPhoneGallerySub(count === 1 ? '1 wallpaper on this phone' : `${count} wallpapers on this phone`);
-    } catch (error) {
-      setPhoneGallerySub('Your saved wallpapers');
-    }
-  }, []);
-
   useEffect(() => {
     checkBackend();
     refreshQueueCount();
-    refreshGallerySub();
-  }, [checkBackend, refreshQueueCount, refreshGallerySub]);
+  }, [checkBackend, refreshQueueCount]);
 
   // Ask GitHub at most once a day whether a newer FrogPaper is out. Quiet,
   // best-effort and never blocks startup; the answer is remembered on the device
@@ -248,7 +223,6 @@ export default function HomeScreen() {
         if (!alive) {
           return;
         }
-        setUpdateReady(!!state && state.state === 'update');
         // The one-time modal: show only when the latest release differs
         // from the version the user already dismissed. The welcome
         // walkthrough takes priority - the modal would be lost behind it
@@ -336,26 +310,11 @@ export default function HomeScreen() {
     }
   }, [updateModal]);
 
-  // One-tap "set a random wallpaper now".
-  const shuffleNow = useCallback(async () => {
-    setShuffleNotice('Setting a random wallpaper...');
-    const result = await shuffleWallpaperOnce().catch((err) => ({
-      ok: false,
-      message: (err && err.message) || 'Could not change the wallpaper.',
-    }));
-    setShuffleNotice(result.message);
-  }, []);
-
   useFocusEffect(
     useCallback(() => {
       refreshQueueCount(); // the user may have queued a prompt on Generate
-      refreshGallerySub(); // and may have imported wallpapers from the SD card
-      // Reflect an update the Settings card may have just found.
-      readCachedUpdate()
-        .then((cached) => setUpdateReady(!!cached && cached.state === 'update'))
-        .catch(() => {});
       return () => {};
-    }, [refreshQueueCount, refreshGallerySub])
+    }, [refreshQueueCount])
   );
 
 
@@ -367,39 +326,6 @@ export default function HomeScreen() {
       label: 'Generate a wallpaper',
       sub: 'Turn a text prompt into art',
       onPress: () => navigation.navigate('Generate'),
-    },
-    {
-      label: 'Browse gallery',
-      sub:
-        phoneGallerySub !== null
-          ? phoneGallerySub
-          : status.info && status.info.images_count !== undefined
-            ? `${status.info.images_count} wallpapers on the server`
-            : 'Your saved wallpapers',
-      onPress: () => navigation.navigate('Gallery'),
-    },
-    {
-      label: 'New wallpaper now',
-      sub: shuffleNotice || 'Set a random wallpaper from your gallery',
-      onPress: shuffleNow,
-    },
-    {
-      label: 'Prompt history',
-      sub: 'Reuse a prompt you have used before',
-      onPress: () => navigation.navigate('History'),
-    },
-    {
-      label: 'Community chat',
-      sub: 'Talk with other FrogPaper users in The Pond',
-      onPress: () => navigation.navigate('Chat'),
-    },
-    {
-      label: 'Settings',
-      sub: updateReady
-        ? 'A new version of FrogPaper is ready - open Settings to get it'
-        : 'Connection and provider details',
-      badge: updateReady,
-      onPress: () => navigation.navigate('Settings'),
     },
   ];
 
@@ -533,7 +459,6 @@ export default function HomeScreen() {
           >
             <View style={styles.actionLabelRow}>
               <Text style={styles.actionLabel}>{action.label}</Text>
-              {action.badge ? <View style={styles.updateDot} /> : null}
             </View>
             <Text style={styles.actionSub}>{action.sub}</Text>
           </TouchableOpacity>
@@ -710,13 +635,6 @@ const styles = themedStyles(() => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-  },
-  // The small "update ready" dot beside the Settings label.
-  updateDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: colors.accent,
   },
   actionSub: {
     color: colors.muted,
