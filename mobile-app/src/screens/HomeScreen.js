@@ -1,7 +1,7 @@
-// Home - landing screen with live backend status and the two main actions.
-// Generate a wallpaper and New wallpaper now (one-tap random shuffle) sit as
-// action cards here; gallery and prompt history live in Settings' Shortcuts
-// card, and community chat is a bottom tab of its own.
+// Home - landing screen with live backend status and the three main actions.
+// Generate a wallpaper, Browse gallery and New wallpaper now (one-tap random
+// shuffle) sit as action cards here; prompt history lives as a regular entry
+// in Settings, and community chat is a bottom tab of its own.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -23,6 +23,8 @@ import {
   runOnLaunch,
 } from '../services/wallpaperRotation';
 import { describeQueueRun, listQueue, processQueue } from '../services/generationQueue';
+import { getGallerySource, PHONE as PHONE_SOURCE } from '../services/gallerySource';
+import { localImageCount } from '../services/localGallery';
 import { colors, radii, spacing, themedStyles, useTheme } from '../theme';
 import { refreshUpdateIfStale } from '../services/updateState';
 import { RELEASES_URL, shouldPromptUpdate } from '../services/updateCheck';
@@ -62,6 +64,9 @@ export default function HomeScreen() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const [status, setStatus] = useState({ state: 'checking', info: null });
+  // Subtitle for the gallery card. Null means the server wording, which is
+  // derived from the health check below.
+  const [phoneGallerySub, setPhoneGallerySub] = useState(null);
   // Guards the merged wallpaper rotation so it can only fire once per app
   // launch, no matter how often the backend check re-runs (pull-to-refresh).
   const rotationRanRef = useRef(false);
@@ -103,6 +108,22 @@ export default function HomeScreen() {
       setQueueCount((await listQueue()).length);
     } catch (err) {
       // the count is informational - never break Home over it
+    }
+  }, []);
+
+  // The gallery source decides what this card advertises: the phone's own store,
+  // or the server's count from the health check.
+  const refreshGallerySub = useCallback(async () => {
+    try {
+      const source = await getGallerySource();
+      if (source !== PHONE_SOURCE) {
+        setPhoneGallerySub(null);
+        return;
+      }
+      const count = await localImageCount();
+      setPhoneGallerySub(count === 1 ? '1 wallpaper on this phone' : `${count} wallpapers on this phone`);
+    } catch (error) {
+      setPhoneGallerySub('Your saved wallpapers');
     }
   }, []);
 
@@ -224,7 +245,8 @@ export default function HomeScreen() {
   useEffect(() => {
     checkBackend();
     refreshQueueCount();
-  }, [checkBackend, refreshQueueCount]);
+    refreshGallerySub();
+  }, [checkBackend, refreshQueueCount, refreshGallerySub]);
 
   // Ask GitHub at most once a day whether a newer FrogPaper is out. Quiet,
   // best-effort and never blocks startup; the answer is remembered on the device
@@ -326,8 +348,9 @@ export default function HomeScreen() {
   useFocusEffect(
     useCallback(() => {
       refreshQueueCount(); // the user may have queued a prompt on Generate
+      refreshGallerySub(); // and may have imported wallpapers from the SD card
       return () => {};
-    }, [refreshQueueCount])
+    }, [refreshQueueCount, refreshGallerySub])
   );
 
 
@@ -339,6 +362,16 @@ export default function HomeScreen() {
       label: 'Generate a wallpaper',
       sub: 'Turn a text prompt into art',
       onPress: () => navigation.navigate('Generate'),
+    },
+    {
+      label: 'Browse gallery',
+      sub:
+        phoneGallerySub !== null
+          ? phoneGallerySub
+          : status.info && status.info.images_count !== undefined
+            ? `${status.info.images_count} wallpapers on the server`
+            : 'Your saved wallpapers',
+      onPress: () => navigation.navigate('Gallery'),
     },
     {
       label: 'New wallpaper now',

@@ -528,10 +528,10 @@ export default function SettingsScreen() {
     setRotating(false);
   };
 
-  // ---- Shortcuts (regular app buttons that open the less-used screens) ----
-  // Browse gallery switches to the Gallery tab; Prompt history pushes History
-  // on the root stack above the tabs. Community chat is a bottom tab of its
-  // own, and New wallpaper now lives back on Home, so neither is repeated here.
+  // ---- Shortcuts card is gone -------------------------------------------
+  // Browse gallery and New wallpaper now are back on Home; Prompt history is
+  // rendered as a plain Settings entry (Pressable card with a ▸ chevron)
+  // that opens the History screen. Community chat is a bottom tab.
 
   // ---- Save location (phone gallery or an SD-card folder) -----------------
   // Only Android can pick a folder (Storage Access Framework); read the stored
@@ -728,11 +728,9 @@ export default function SettingsScreen() {
       : "Shows the list from the backend. That storage is wiped by every deploy, so the phone copy is the safer default.";
 
   // Which cards are expanded. Everyday settings start open; the technical
-  // cards start collapsed so Settings reads at a glance. Shortcuts is open by
-  // default so the small buttons that used to be big Home cards are easy to
-  // find straight away.
+  // Connection is open by default so the live backend state is visible at a
+  // glance.
   const [openCards, setOpenCards] = useState({
-    shortcuts: true,
     connection: true,
     appearance: false,
     wallpaper: false,
@@ -1102,38 +1100,27 @@ export default function SettingsScreen() {
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
     >
-      <SettingsCard
-        title="Shortcuts"
-        summary="Gallery & prompt history"
-        open={openCards.shortcuts}
-        onPress={() => toggleCard('shortcuts')}
+      {/* Prompt history is a plain Settings entry: same card, title, summary
+          and chevron as the collapsible cards around it, but tapping opens
+          the History screen instead of expanding. */}
+      <Pressable
+        style={styles.card}
+        onPress={() => navigation.navigate('History')}
+        accessibilityRole="button"
+        accessibilityLabel="Prompt history"
       >
-        <Text style={styles.hint}>
-          Quick ways back to the rest of FrogPaper.
-        </Text>
-        <View style={styles.shortcutList}>
-          <Pressable
-            style={[styles.button, styles.buttonSecondary, styles.shortcutButton]}
-            onPress={() => navigation.navigate('Gallery')}
-            accessibilityRole="button"
-            accessibilityLabel="Browse gallery"
-          >
-            <Text style={[styles.buttonSecondaryText, styles.shortcutButtonText]}>
-              Browse gallery
-            </Text>
-          </Pressable>
-          <Pressable
-            style={[styles.button, styles.buttonSecondary, styles.shortcutButton]}
-            onPress={() => navigation.navigate('History')}
-            accessibilityRole="button"
-            accessibilityLabel="Prompt history"
-          >
-            <Text style={[styles.buttonSecondaryText, styles.shortcutButtonText]}>
-              Prompt history
-            </Text>
-          </Pressable>
+        <View style={styles.cardHeader}>
+          <View style={styles.cardHeaderText}>
+            <Text style={[styles.sectionLabel, styles.cardTitle]}>Prompt history</Text>
+            <View style={styles.cardSummaryRow}>
+              <Text style={styles.cardSummary} numberOfLines={1}>
+                Reuse a prompt you have used before
+              </Text>
+            </View>
+          </View>
+          <Text style={styles.chevron}>{'\u25B8'}</Text>
         </View>
-      </SettingsCard>
+      </Pressable>
 
       <SettingsCard
         title="Connection"
@@ -2099,21 +2086,6 @@ const styles = themedStyles(() => ({
   buttonRow: {
     flexDirection: 'row',
     marginTop: spacing.md,
-  },
-  // Shortcuts card: regular Settings buttons (same shape, fill and border as
-  // every other secondary button), stacked full width instead of sharing a row.
-  shortcutList: {
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-  },
-  shortcutButton: {
-    flex: 0,
-    marginHorizontal: 0,
-    marginTop: 0,
-  },
-  shortcutButtonText: {
-    fontSize: 15,
-    fontWeight: '700',
   },
   // ActivityIndicator + label shown inside a secondary button while it works.
   busyRow: {

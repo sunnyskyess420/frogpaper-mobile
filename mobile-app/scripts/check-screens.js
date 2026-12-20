@@ -432,18 +432,21 @@ async function homeAndSettingsShortcuts() {
     await TestRenderer.act(async () => {});
     const homeActions = all(home, 'TouchableOpacity').map((node) => textOf(node));
     check(
-      'Home: Generate and New wallpaper now are the two cards',
-      homeActions.length === 2 &&
+      'Home: Generate, Browse gallery and New wallpaper now are the three cards',
+      homeActions.length === 3 &&
         homeActions[0].includes('Generate a wallpaper') &&
-        homeActions[1].includes('New wallpaper now'),
+        homeActions[1].includes('Browse gallery') &&
+        homeActions[2].includes('New wallpaper now'),
       homeActions.join(' | ')
     );
-    for (const moved of ['Browse gallery', 'Prompt history', 'Community chat']) {
+    for (const moved of ['Prompt history', 'Community chat']) {
       check(`Home: ${moved} card is gone`, !homeActions.some((text) => text.includes(moved)));
     }
     await tap(all(home, 'TouchableOpacity')[0]);
     check('Home: Generate card opens Generate', calls.some(([name]) => name === 'Generate'));
     await tap(all(home, 'TouchableOpacity')[1]);
+    check('Home: Browse gallery card opens Gallery', calls.some(([name]) => name === 'Gallery'));
+    await tap(all(home, 'TouchableOpacity')[2]);
     const homeAfterShuffle = textOf(home.toJSON());
     check(
       'Home: New wallpaper now reports a result',
@@ -460,37 +463,38 @@ async function homeAndSettingsShortcuts() {
       settings = TestRenderer.create(h(theme.ThemeProvider, null, h(SettingsScreen)));
     });
     await TestRenderer.act(async () => {});
-    const shortcuts = ['Browse gallery', 'Prompt history'];
-    const shortcutNodes = all(settings, 'Pressable').filter((node) =>
-      shortcuts.includes(node.props.accessibilityLabel)
+    const labeled = (label) =>
+      all(settings, 'Pressable').filter((item) => item.props.accessibilityLabel === label);
+    const historyEntries = labeled('Prompt history');
+    check(
+      'Settings: Prompt history is a single entry',
+      historyEntries.length === 1,
+      `${historyEntries.length}`
     );
     check(
-      'Settings: Shortcuts offers Browse gallery and Prompt history',
-      shortcutNodes.length === 2,
-      `${shortcutNodes.length}`
+      'Settings: Prompt history looks like the other Settings cards (not a pill button)',
+      historyEntries.length === 1 && !Array.isArray(historyEntries[0].props.style)
     );
     check(
-      'Settings: shortcuts use the app secondary button style (not pills)',
-      shortcutNodes.every((node) => Array.isArray(node.props.style) && node.props.style.length === 3)
+      'Settings: no Shortcuts card left',
+      !textOf(settings.toJSON()).includes('Shortcuts')
     );
     check(
-      'Settings: New wallpaper now is not a shortcut (it is back on Home)',
-      !all(settings, 'Pressable').some((item) => item.props.accessibilityLabel === 'New wallpaper now')
+      'Settings: Browse gallery is not a setting (it is back on Home)',
+      labeled('Browse gallery').length === 0
     );
     check(
-      'Settings: Community chat is not a shortcut (it is a bottom tab)',
-      !all(settings, 'Pressable').some((item) => item.props.accessibilityLabel === 'Community chat')
+      'Settings: New wallpaper now is not a setting (it is back on Home)',
+      labeled('New wallpaper now').length === 0
     );
-    const pressShortcut = async (label) => {
-      const node = all(settings, 'Pressable').find((item) => item.props.accessibilityLabel === label);
-      await TestRenderer.act(async () => {
-        await node.props.onPress();
-      });
-      await TestRenderer.act(async () => {});
-    };
-    await pressShortcut('Browse gallery');
-    check('Settings: Browse gallery opens Gallery', calls.some(([name]) => name === 'Gallery'));
-    await pressShortcut('Prompt history');
+    check(
+      'Settings: Community chat is not a setting (it is a bottom tab)',
+      labeled('Community chat').length === 0
+    );
+    await TestRenderer.act(async () => {
+      await historyEntries[0].props.onPress();
+    });
+    await TestRenderer.act(async () => {});
     check('Settings: Prompt history opens History', calls.some(([name]) => name === 'History'));
     await TestRenderer.act(async () => {
       settings.unmount();

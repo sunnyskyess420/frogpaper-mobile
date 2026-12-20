@@ -332,7 +332,7 @@ react-test-renderer) to load the app's ESM/JSX modules directly.
 | `npm run check:recipetransfer` | recipe JSON export/import, desktop format round-trip (36) |
 | `npm run check:builder` | prompt builder, modes, composition (93) |
 | `npm run check:ui` | mounts the Build screen: every dropdown, the filter, recents, undo, recipes, live theme switch (139) |
-| `npm run check:screens` | every screen mounts under the theme provider; Settings -> Appearance flow, all five themes, Home/Settings shortcuts (40) |
+| `npm run check:screens` | every screen mounts under the theme provider; Settings -> Appearance flow, all five themes, Home/Settings shortcuts (42) |
 | `npm run check:engine` | engine preference persistence + provider info labels & filename prefixes (64) |
 | `npm run check:rotation` | wallpaper rotation frequencies, sources, cooldown retryAt, last-change record (67) |
 | `npm run check:offline` | offline cache + generation queue, incl. cancel + mid-run removal (33) |
