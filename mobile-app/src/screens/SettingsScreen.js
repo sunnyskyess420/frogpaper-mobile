@@ -531,9 +531,10 @@ export default function SettingsScreen() {
 
   // ---- Shortcuts (small buttons that used to be cards on Home) ------------
   // "New wallpaper now" sets a random wallpaper from the user's gallery, the
-  // same one-tap shuffle Home used to offer. The other three shortcuts are
-  // plain navigation: Gallery stays a bottom tab, History and Chat push on the
-  // root stack above the tabs.
+  // same one-tap shuffle Home used to offer. Browse gallery switches to the
+  // Gallery tab; Prompt history pushes History on the root stack above the
+  // tabs. Community chat is a bottom tab of its own, so it is not repeated
+  // here.
   const [shuffleNotice, setShuffleNotice] = useState(null);
   const [shuffling, setShuffling] = useState(false);
   const shuffleNow = useCallback(async () => {
@@ -1124,7 +1125,7 @@ export default function SettingsScreen() {
     >
       <SettingsCard
         title="Shortcuts"
-        summary="Gallery, new wallpaper, history & chat"
+        summary="Gallery, new wallpaper & history"
         open={openCards.shortcuts}
         onPress={() => toggleCard('shortcuts')}
       >
@@ -1158,14 +1159,6 @@ export default function SettingsScreen() {
             accessibilityLabel="Prompt history"
           >
             <Text style={styles.shortcutButtonText}>Prompt history</Text>
-          </Pressable>
-          <Pressable
-            style={styles.shortcutButton}
-            onPress={() => navigation.navigate('Chat')}
-            accessibilityRole="button"
-            accessibilityLabel="Community chat"
-          >
-            <Text style={styles.shortcutButtonText}>Community chat</Text>
           </Pressable>
         </View>
         {shuffleNotice !== null && (

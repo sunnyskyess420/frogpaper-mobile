@@ -1,10 +1,10 @@
 // Root stack + bottom tabs for the FrogPaper screens.
 //
-// All eight screens used to live in a single native stack, so going from
+// All nine screens used to live in a single native stack, so going from
 // Generate to Gallery to Settings meant repeated back taps and the Build
-// screen was only reachable from a button inside Generate. The four daily
-// destinations - Home, Generate, Gallery, Settings - now live in a bottom
-// tab bar, so each is one tap from the others. The three less-visited
+// screen was only reachable from a button inside Generate. The five daily
+// destinations - Home, Generate, Gallery, Chat and Settings - now live in a
+// bottom tab bar, so each is one tap from the others. The three less-visited
 // screens - Build, Detail, History - push onto the root stack above the
 // tabs, so Back returns to whichever tab the user came from.
 //
@@ -119,6 +119,16 @@ function TabsNavigator() {
         }}
       />
       <Tabs.Screen
+        name="Chat"
+        component={ChatScreen}
+        options={{
+          title: 'Community chat',
+          tabBarLabel: 'Chat',
+          tabBarIcon: ({ focused }) => <TabGlyph focused={focused}>{'\uD83D\uDCAC'}</TabGlyph>,
+          tabBarAccessibilityLabel: 'Community chat',
+        }}
+      />
+      <Tabs.Screen
         name="Settings"
         component={SettingsScreen}
         options={{
@@ -152,7 +162,6 @@ export default function AppNavigator() {
       <Stack.Screen name="Build" component={PromptBuilderScreen} options={{ title: 'Build' }} />
       <Stack.Screen name="Detail" component={DetailScreen} options={{ title: 'Detail' }} />
       <Stack.Screen name="History" component={HistoryScreen} options={{ title: 'Prompt history' }} />
-      <Stack.Screen name="Chat" component={ChatScreen} options={{ title: 'Community chat' }} />
     </Stack.Navigator>
   );
 }

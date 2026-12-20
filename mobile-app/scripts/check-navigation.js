@@ -18,7 +18,7 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const PASS = '\x1b[32m[PASS]\x1b[0m';
 const FAIL = '\x1b[31m[FAIL]\x1b[0m';
-const TAB_NAMES = ['Home', 'Generate', 'Gallery', 'Settings'];
+const TAB_NAMES = ['Home', 'Generate', 'Gallery', 'Chat', 'Settings'];
 const ROOT_SCREENS = [
   'DetailScreen.js',
   'HistoryScreen.js',
@@ -45,6 +45,14 @@ const navigator = fs.readFileSync(
 check(
   'the root stack contains a Tabs screen',
   /<Stack\.Screen\s+name="Tabs"/.test(navigator)
+);
+check(
+  'Community chat is a bottom tab',
+  /<Tabs\.Screen\s+name="Chat"[\s\S]*?component=\{ChatScreen\}/.test(navigator)
+);
+check(
+  'Community chat is not duplicated as a stack screen',
+  !/<Stack\.Screen\s+name="Chat"/.test(navigator)
 );
 
 for (const screen of ROOT_SCREENS) {

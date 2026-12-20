@@ -452,14 +452,18 @@ async function homeAndSettingsShortcuts() {
       settings = TestRenderer.create(h(theme.ThemeProvider, null, h(SettingsScreen)));
     });
     await TestRenderer.act(async () => {});
-    const shortcuts = ['Browse gallery', 'New wallpaper now', 'Prompt history', 'Community chat'];
+    const shortcuts = ['Browse gallery', 'New wallpaper now', 'Prompt history'];
     const shortcutNodes = all(settings, 'Pressable').filter((node) =>
       shortcuts.includes(node.props.accessibilityLabel)
     );
     check(
-      'Settings: Shortcuts offers all four small buttons',
-      shortcutNodes.length === 4,
+      'Settings: Shortcuts offers all three small buttons',
+      shortcutNodes.length === 3,
       `${shortcutNodes.length}`
+    );
+    check(
+      'Settings: Community chat is not a shortcut (it is a bottom tab)',
+      !all(settings, 'Pressable').some((node) => node.props.accessibilityLabel === 'Community chat')
     );
     const pressShortcut = async (label) => {
       const node = all(settings, 'Pressable').find((item) => item.props.accessibilityLabel === label);
@@ -472,8 +476,6 @@ async function homeAndSettingsShortcuts() {
     check('Settings: Browse gallery opens Gallery', calls.some(([name]) => name === 'Gallery'));
     await pressShortcut('Prompt history');
     check('Settings: Prompt history opens History', calls.some(([name]) => name === 'History'));
-    await pressShortcut('Community chat');
-    check('Settings: Community chat opens Chat', calls.some(([name]) => name === 'Chat'));
     await pressShortcut('New wallpaper now');
     const afterShuffle = textOf(settings.toJSON());
     check(
