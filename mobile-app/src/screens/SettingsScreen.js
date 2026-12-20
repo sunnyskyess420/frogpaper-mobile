@@ -65,7 +65,6 @@ import {
   setFrequency,
   setSource,
 } from '../services/wallpaperRotation';
-import { shuffleWallpaperOnce } from '../services/shuffle';
 import { readLastChange } from '../services/rotationHistory';
 import { providerLabel } from '../services/providerInfo';
 import { favoriteImageCount } from '../services/imageFavorites';
@@ -529,30 +528,10 @@ export default function SettingsScreen() {
     setRotating(false);
   };
 
-  // ---- Shortcuts (small buttons that used to be cards on Home) ------------
-  // "New wallpaper now" sets a random wallpaper from the user's gallery, the
-  // same one-tap shuffle Home used to offer. Browse gallery switches to the
-  // Gallery tab; Prompt history pushes History on the root stack above the
-  // tabs. Community chat is a bottom tab of its own, so it is not repeated
-  // here.
-  const [shuffleNotice, setShuffleNotice] = useState(null);
-  const [shuffling, setShuffling] = useState(false);
-  const shuffleNow = useCallback(async () => {
-    if (shuffling) {
-      return;
-    }
-    setShuffling(true);
-    setShuffleNotice({ kind: 'ok', text: 'Setting a random wallpaper...' });
-    const result = await shuffleWallpaperOnce().catch((err) => ({
-      ok: false,
-      message: (err && err.message) || 'Could not change the wallpaper.',
-    }));
-    setShuffleNotice({
-      kind: result && result.ok ? 'ok' : 'error',
-      text: (result && result.message) || 'Could not change the wallpaper.',
-    });
-    setShuffling(false);
-  }, [shuffling]);
+  // ---- Shortcuts (regular app buttons that open the less-used screens) ----
+  // Browse gallery switches to the Gallery tab; Prompt history pushes History
+  // on the root stack above the tabs. Community chat is a bottom tab of its
+  // own, and New wallpaper now lives back on Home, so neither is repeated here.
 
   // ---- Save location (phone gallery or an SD-card folder) -----------------
   // Only Android can pick a folder (Storage Access Framework); read the stored
@@ -1125,52 +1104,35 @@ export default function SettingsScreen() {
     >
       <SettingsCard
         title="Shortcuts"
-        summary="Gallery, new wallpaper & history"
+        summary="Gallery & prompt history"
         open={openCards.shortcuts}
         onPress={() => toggleCard('shortcuts')}
       >
         <Text style={styles.hint}>
-          Small shortcuts to the rest of FrogPaper.
+          Quick ways back to the rest of FrogPaper.
         </Text>
-        <View style={styles.shortcutRow}>
+        <View style={styles.shortcutList}>
           <Pressable
-            style={styles.shortcutButton}
+            style={[styles.button, styles.buttonSecondary, styles.shortcutButton]}
             onPress={() => navigation.navigate('Gallery')}
             accessibilityRole="button"
             accessibilityLabel="Browse gallery"
           >
-            <Text style={styles.shortcutButtonText}>Browse gallery</Text>
-          </Pressable>
-          <Pressable
-            style={styles.shortcutButton}
-            onPress={shuffleNow}
-            disabled={shuffling}
-            accessibilityRole="button"
-            accessibilityLabel="New wallpaper now"
-          >
-            <Text style={styles.shortcutButtonText}>
-              {shuffling ? 'Setting\u2026' : 'New wallpaper now'}
+            <Text style={[styles.buttonSecondaryText, styles.shortcutButtonText]}>
+              Browse gallery
             </Text>
           </Pressable>
           <Pressable
-            style={styles.shortcutButton}
+            style={[styles.button, styles.buttonSecondary, styles.shortcutButton]}
             onPress={() => navigation.navigate('History')}
             accessibilityRole="button"
             accessibilityLabel="Prompt history"
           >
-            <Text style={styles.shortcutButtonText}>Prompt history</Text>
+            <Text style={[styles.buttonSecondaryText, styles.shortcutButtonText]}>
+              Prompt history
+            </Text>
           </Pressable>
         </View>
-        {shuffleNotice !== null && (
-          <Text
-            style={[
-              styles.shuffleNotice,
-              shuffleNotice.kind === 'error' ? styles.shuffleNoticeError : null,
-            ]}
-          >
-            {shuffleNotice.text}
-          </Text>
-        )}
       </SettingsCard>
 
       <SettingsCard
@@ -2138,25 +2100,19 @@ const styles = themedStyles(() => ({
     flexDirection: 'row',
     marginTop: spacing.md,
   },
-  // Small pill buttons in the Shortcuts card - compact so they read as quick
-  // options, not the big action cards Home used to carry.
-  shortcutRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+  // Shortcuts card: regular Settings buttons (same shape, fill and border as
+  // every other secondary button), stacked full width instead of sharing a row.
+  shortcutList: {
     gap: spacing.sm,
-    marginTop: spacing.md,
+    marginTop: spacing.sm,
   },
   shortcutButton: {
-    backgroundColor: colors.control,
-    borderColor: colors.controlBorder,
-    borderWidth: 1,
-    borderRadius: radii.pill,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 8,
+    flex: 0,
+    marginHorizontal: 0,
+    marginTop: 0,
   },
   shortcutButtonText: {
-    color: colors.onControl,
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '700',
   },
   // ActivityIndicator + label shown inside a secondary button while it works.

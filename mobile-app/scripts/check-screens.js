@@ -432,15 +432,23 @@ async function homeAndSettingsShortcuts() {
     await TestRenderer.act(async () => {});
     const homeActions = all(home, 'TouchableOpacity').map((node) => textOf(node));
     check(
-      'Home: only the Generate card is left',
-      homeActions.length === 1 && homeActions[0].includes('Generate a wallpaper'),
+      'Home: Generate and New wallpaper now are the two cards',
+      homeActions.length === 2 &&
+        homeActions[0].includes('Generate a wallpaper') &&
+        homeActions[1].includes('New wallpaper now'),
       homeActions.join(' | ')
     );
-    for (const moved of ['Browse gallery', 'New wallpaper now', 'Prompt history', 'Community chat']) {
+    for (const moved of ['Browse gallery', 'Prompt history', 'Community chat']) {
       check(`Home: ${moved} card is gone`, !homeActions.some((text) => text.includes(moved)));
     }
     await tap(all(home, 'TouchableOpacity')[0]);
     check('Home: Generate card opens Generate', calls.some(([name]) => name === 'Generate'));
+    await tap(all(home, 'TouchableOpacity')[1]);
+    const homeAfterShuffle = textOf(home.toJSON());
+    check(
+      'Home: New wallpaper now reports a result',
+      /Setting|Wallpaper|wallpaper|Could not|No wallpapers|Shuffle/.test(homeAfterShuffle)
+    );
     await TestRenderer.act(async () => {
       home.unmount();
     });
@@ -452,18 +460,26 @@ async function homeAndSettingsShortcuts() {
       settings = TestRenderer.create(h(theme.ThemeProvider, null, h(SettingsScreen)));
     });
     await TestRenderer.act(async () => {});
-    const shortcuts = ['Browse gallery', 'New wallpaper now', 'Prompt history'];
+    const shortcuts = ['Browse gallery', 'Prompt history'];
     const shortcutNodes = all(settings, 'Pressable').filter((node) =>
       shortcuts.includes(node.props.accessibilityLabel)
     );
     check(
-      'Settings: Shortcuts offers all three small buttons',
-      shortcutNodes.length === 3,
+      'Settings: Shortcuts offers Browse gallery and Prompt history',
+      shortcutNodes.length === 2,
       `${shortcutNodes.length}`
     );
     check(
+      'Settings: shortcuts use the app secondary button style (not pills)',
+      shortcutNodes.every((node) => Array.isArray(node.props.style) && node.props.style.length === 3)
+    );
+    check(
+      'Settings: New wallpaper now is not a shortcut (it is back on Home)',
+      !all(settings, 'Pressable').some((item) => item.props.accessibilityLabel === 'New wallpaper now')
+    );
+    check(
       'Settings: Community chat is not a shortcut (it is a bottom tab)',
-      !all(settings, 'Pressable').some((node) => node.props.accessibilityLabel === 'Community chat')
+      !all(settings, 'Pressable').some((item) => item.props.accessibilityLabel === 'Community chat')
     );
     const pressShortcut = async (label) => {
       const node = all(settings, 'Pressable').find((item) => item.props.accessibilityLabel === label);
@@ -476,12 +492,6 @@ async function homeAndSettingsShortcuts() {
     check('Settings: Browse gallery opens Gallery', calls.some(([name]) => name === 'Gallery'));
     await pressShortcut('Prompt history');
     check('Settings: Prompt history opens History', calls.some(([name]) => name === 'History'));
-    await pressShortcut('New wallpaper now');
-    const afterShuffle = textOf(settings.toJSON());
-    check(
-      'Settings: New wallpaper now reports a result',
-      /Setting|Wallpaper|wallpaper|Could not|No wallpapers|Shuffle/.test(afterShuffle)
-    );
     await TestRenderer.act(async () => {
       settings.unmount();
     });

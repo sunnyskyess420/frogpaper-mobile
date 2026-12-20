@@ -1,7 +1,7 @@
-// Home - landing screen with live backend status and the main Generate action.
-// The rest of the destinations (gallery, shuffle, prompt history, community
-// chat, settings) live in Settings' Shortcuts card or the bottom tab bar, so a
-// first-time user faces one clear next step instead of six cards.
+// Home - landing screen with live backend status and the two main actions.
+// Generate a wallpaper and New wallpaper now (one-tap random shuffle) sit as
+// action cards here; gallery and prompt history live in Settings' Shortcuts
+// card, and community chat is a bottom tab of its own.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -28,6 +28,7 @@ import { refreshUpdateIfStale } from '../services/updateState';
 import { RELEASES_URL, shouldPromptUpdate } from '../services/updateCheck';
 import { apkInstallSupported, installUpdate } from '../services/apkUpdate';
 import { hasSeenWelcome } from '../services/firstRun';
+import { shuffleWallpaperOnce } from '../services/shuffle';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Storage key for the version string the user dismissed with "Later" or
@@ -84,6 +85,18 @@ export default function HomeScreen() {
   // Phases: 'hidden' (nothing happened) | 'running' | 'done' | 'already-run' |
   //         'cooldown' | 'failed'
   const [rotation, setRotation] = useState({ phase: 'hidden' });
+  // Result text for the "New wallpaper now" copy on the button card.
+  const [shuffleNotice, setShuffleNotice] = useState(null);
+
+  // One-tap "set a random wallpaper now".
+  const shuffleNow = useCallback(async () => {
+    setShuffleNotice('Setting a random wallpaper...');
+    const result = await shuffleWallpaperOnce().catch((err) => ({
+      ok: false,
+      message: (err && err.message) || 'Could not change the wallpaper.',
+    }));
+    setShuffleNotice(result.message);
+  }, []);
 
   const refreshQueueCount = useCallback(async () => {
     try {
@@ -326,6 +339,11 @@ export default function HomeScreen() {
       label: 'Generate a wallpaper',
       sub: 'Turn a text prompt into art',
       onPress: () => navigation.navigate('Generate'),
+    },
+    {
+      label: 'New wallpaper now',
+      sub: shuffleNotice || 'Set a random wallpaper from your gallery',
+      onPress: shuffleNow,
     },
   ];
 
