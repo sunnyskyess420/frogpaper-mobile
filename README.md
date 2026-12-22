@@ -12,7 +12,7 @@ AI wallpaper studio for Android. Generate phone wallpapers from a text prompt or
 build them from dropdowns, keep them on the phone where they cannot be lost, and
 rotate them as your wallpaper.
 
-**Versions:** app **1.18.0** (versionCode 63) · backend **1.9.47**.
+**Versions:** app **1.19.0** (versionCode 64) · backend **1.9.47**.
 They move independently - the backend version changes when the API changes, the
 app version when the APK changes.
 
@@ -20,6 +20,33 @@ app version when the APK changes.
 · [landing page](https://sunnyskyess420.github.io/frogpaper-website/)
 
 ## What it does
+
+### New in 1.19.0
+
+A usability pass across the whole app - plainer words, fewer taps to the
+thing you came for:
+
+- **Build screen simplified** - a one-line "1 pick → 2 preview → 3 use"
+  hint, **Use this prompt pinned at the bottom** so it never scrolls away,
+  and the power features (Recipe, Sessions) moved below the everyday
+  pickers.
+- **Christmas pack is on the Build screen** - a visible Off/On switch right
+  above the pickers it controls, with a plain explanation. (It was buried
+  in Settings → Appearance in 1.17.0.)
+- **Gallery header consolidated** - sort, bucket and ratio filters now live
+  in one *Sort & filter* sheet with a live summary; Upload moved into a
+  compact **+** menu on the count line.
+- **Detail actions moved up** - Set as wallpaper, Save, Share, Add text and
+  Generate again sit directly under the image; the file info, prompt and
+  Avoided list no longer push them below the fold.
+- **Clearer everyday flows** - plain Home status ("Server is awake/napping"
+  with Try again), a refreshed welcome tour naming the tabs, safer Prompt
+  history buttons (Edit vs Make again), folded engine picker on Generate,
+  obvious result actions, a ⋯ button on every gallery tile, empty states
+  that offer the next step, and accessibility labels throughout.
+- **Help guide rewritten** - Settings → Help → *How to build a prompt*
+  now matches the current screen, including the pack, Check prompt and the
+  pinned button.
 
 ### New in 1.18.0
 
@@ -49,7 +76,7 @@ app version when the APK changes.
   or vertically (reads up / reads down). The styled copy lands in the gallery
   under *Styled*; the original is never touched.
 - **Christmas, inside and out** - a pine-green *Christmas* theme in Settings,
-  a **Christmas pack** toggle (Settings → Appearance) that narrows every
+  a **Christmas pack** toggle that narrows every
   Build picker to festive options - Santa, reindeer, snowmen, gingerbread,
   nutcrackers, sleighs - and keeps *Randomise* inside the pack, plus 18 new
   holiday subjects and 5 winter settings in the banks.
