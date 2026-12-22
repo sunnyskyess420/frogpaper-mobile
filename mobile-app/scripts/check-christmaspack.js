@@ -134,10 +134,11 @@ function main() {
   check('screen imports christmasPack service', screen.includes("from '../services/christmasPack'"));
   check('sheet options filtered when pack on', screen.includes('filterPackOptions(row.key, row.options)'));
   check('randomise draws from pack', screen.includes('christmasCombo(ROW_OPTIONS)'));
-  check('builder shows hint when pack on', screen.includes('Christmas pack is on'));
-  const settings = fs.readFileSync(path.join(ROOT, 'src/screens/SettingsScreen.js'), 'utf8');
-  check('settings hosts the toggle', settings.includes('Christmas pack') && settings.includes('toggleChristmasPack'));
-  check('toggle persists', settings.includes('saveChristmasPack'));
+  check('builder shows hint when pack on', screen.includes('Christmas pack:'));
+  // The toggle lives on the Build screen itself (where it applies), not in
+  // Settings - it was too hidden there to be discoverable.
+  check('builder hosts the toggle', screen.includes('Christmas pack') && screen.includes('toggleChristmasPack'));
+  check('toggle persists', screen.includes('saveChristmasPack'));
   const prefs = fs.readFileSync(path.join(ROOT, 'src/services/promptPrefs.js'), 'utf8');
   check('prefs has christmas key + accessors', prefs.includes('CHRISTMAS_PACK_KEY')
     && prefs.includes('loadChristmasPack') && prefs.includes('saveChristmasPack'));

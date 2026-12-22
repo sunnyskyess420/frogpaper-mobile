@@ -12,10 +12,6 @@ import { colors, radii, spacing, themedStyles, useTheme } from '../theme';
 
 const ROWS = [
   [
-    'Recipe',
-    'A fill-in-the-blank template. Pick one and the rows below are replaced by that recipe\u2019s own slots. Ignore it to build by hand.',
-  ],
-  [
     'Mode',
     'The overall finish (Cinematic, Anime, Pixel Art\u2026). A mode adds its own wording and its own Avoid list. Leave it on Any when you want your rows to do the work \u2014 and avoid Cinematic for something bright, because it adds "dramatic lighting, rich shadow".',
   ],
@@ -35,6 +31,31 @@ const ROWS = [
   ['Colour', 'The palette: golden mist, ember orange, pastel dream.'],
   ['Mood', 'The feeling: cozy, playful, hopeful, mysterious.'],
   ['Atmosphere', 'What is in the air: snow, fog, embers, rain.'],
+];
+
+// Features that sit below the eight pickers on the screen - power tools,
+// kept out of the way of the everyday flow but always one tap away.
+const EXTRAS = [
+  [
+    'Christmas pack',
+    'The switch at the top of the screen. On, every picker narrows to festive options (Santa, snow, candlelight, red and gold) and Randomise becomes 🎄 Randomise, which only deals pack picks. It is remembered between visits.',
+  ],
+  [
+    'Recipe',
+    'A fill-in-the-blank template, below the pickers. Pick one and the rows are replaced by that recipe’s own slots. Ignore it to build by hand.',
+  ],
+  [
+    'Sessions',
+    'Saved setups from this phone - a session can carry the prompt and engine too, not just the sentence. Open it to resume or delete one.',
+  ],
+  [
+    'Keep subject literal',
+    'Under the preview. On, your Subject text reaches the prompt exactly as typed; off, bank aliases enrich it ("tree frog" becomes "detailed tree frog on branch").',
+  ],
+  [
+    'Check prompt',
+    'Audits the finished sentence against the rows: what landed, what is missing, and optional strengthened wording you can apply with one tap.',
+  ],
 ];
 
 const RULES = [
@@ -65,9 +86,10 @@ export default function BuilderGuide({ visible, onClose }) {
           showsVerticalScrollIndicator={true}
         >
           <Text style={styles.body}>
-            The Build screen turns a few taps into one sentence. Nothing is required: leave a row
-            alone and it simply drops out. The preview under the rows always shows exactly what
-            will be sent.
+            The Build screen turns a few taps into one sentence. The line at the top is the whole
+            flow: 1 pick a few options, 2 check the preview, 3 Use this prompt. Nothing is
+            required: leave a row alone and it simply drops out. The preview under the rows always
+            shows exactly what will be sent.
           </Text>
 
           <Text style={styles.sectionTitle}>The rows, top to bottom</Text>
@@ -78,11 +100,21 @@ export default function BuilderGuide({ visible, onClose }) {
             </View>
           ))}
 
+          <Text style={styles.sectionTitle}>Switches and extras, below the pickers</Text>
+          {EXTRAS.map(([name, text]) => (
+            <View key={name} style={styles.entry}>
+              <Text style={styles.entryName}>{name}</Text>
+              <Text style={styles.entryText}>{text}</Text>
+            </View>
+          ))}
+
           <Text style={styles.sectionTitle}>The buttons</Text>
           <Text style={styles.body}>
-            <Text style={styles.strong}>Use this prompt</Text> hands the sentence (and the mode's
-            Avoid list) to Generate. <Text style={styles.strong}>Randomise</Text> fills every row at
-            once. <Text style={styles.strong}>Clear all</Text> can be undone for a few seconds.
+            <Text style={styles.strong}>Use this prompt</Text> is pinned to the bottom of the
+            screen, so it is always in reach. It hands the sentence (and the mode's Avoid list) to
+            Generate. <Text style={styles.strong}>Randomise</Text> fills every row at once —{' '}
+            <Text style={styles.strong}>🎄 Randomise</Text> while the Christmas pack is on.
+            {' '}<Text style={styles.strong}>Clear all</Text> can be undone for a few seconds.
           </Text>
           <Text style={styles.body}>
             In any picker, the field at the top lets you type your own value; long lists also have a

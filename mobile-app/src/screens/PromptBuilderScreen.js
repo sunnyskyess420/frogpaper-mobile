@@ -78,6 +78,7 @@ import SessionSheet from '../components/SessionSheet';
 import {
   loadChristmasPack,
   loadSubjectLiteral,
+  saveChristmasPack,
   saveSubjectLiteral,
 } from '../services/promptPrefs';
 import { christmasCombo, filterPackOptions } from '../services/christmasPack';
@@ -722,6 +723,14 @@ export default function PromptBuilderScreen() {
     });
   };
 
+  const toggleChristmasPack = () => {
+    setXmasPack((current) => {
+      const next = !current;
+      saveChristmasPack(next);
+      return next;
+    });
+  };
+
   const openRow = (row) => {
     setSheet({ kind: 'row', key: row.key });
   };
@@ -748,13 +757,24 @@ export default function PromptBuilderScreen() {
             : 'Tap a row to choose, or type your own value in the sheet. Anything left unset is simply left out of the prompt.'}
         </Text>
 
-        {/* The pack toggle lives in Settings > Appearance; when it's on the
-            pickers below are already filtered, so just say so. */}
-        {xmasPack && !recipe && (
-          <Text style={styles.packHint}>
-            🎄 Christmas pack is on — pickers show festive options only.
+        {/* The Christmas pack switch lives here, where it applies: on, every
+            picker below narrows to festive options and Randomise stays inside
+            the pack. It persists between visits. */}
+        <Pressable
+          style={[styles.packRow, xmasPack && styles.packRowActive]}
+          onPress={toggleChristmasPack}
+          accessibilityRole="button"
+          accessibilityState={{ selected: xmasPack }}
+        >
+          <Text style={styles.packRowText}>
+            🎄 Christmas pack: {xmasPack ? 'On' : 'Off'}
           </Text>
-        )}
+          <Text style={styles.packRowHint}>
+            {xmasPack
+              ? 'Pickers show festive options only and Randomise stays inside the pack.'
+              : 'Narrow every picker to Christmas-friendly picks (Santa, snow, candlelight, red and gold).'}
+          </Text>
+        </Pressable>
 
         {recipe ? (
           <>
@@ -1435,10 +1455,27 @@ const styles = themedStyles(() => ({
     paddingTop: spacing.sm,
     paddingHorizontal: spacing.lg,
   },
-  packHint: {
-    color: colors.accent,
+  packRow: {
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radii.md,
+    padding: spacing.sm + 2,
+    marginBottom: spacing.md,
+  },
+  packRowActive: {
+    borderColor: colors.accent,
+  },
+  packRowText: {
+    color: colors.text,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  packRowHint: {
+    color: colors.muted,
     fontSize: 12,
-    marginBottom: spacing.sm,
+    lineHeight: 17,
+    marginTop: 2,
   },
   row: {
     flexDirection: 'row',

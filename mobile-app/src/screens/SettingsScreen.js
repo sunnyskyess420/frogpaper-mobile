@@ -89,7 +89,6 @@ import {
   getLocalGalleryStats,
 } from '../services/localGallery';
 import { getThumbnailStats, clearThumbnails } from '../services/thumbnails';
-import { loadChristmasPack, saveChristmasPack } from '../services/promptPrefs';
 import ByokHelpModal from '../components/ByokHelpModal';
 import BuilderGuide from '../components/BuilderGuide';
 
@@ -174,19 +173,6 @@ export default function SettingsScreen() {
   const navigation = useNavigation();
   // The Build-screen guide, opened from the Help card below.
   const [guideVisible, setGuideVisible] = useState(false);
-  // The Christmas pack lives here (a preference, not a build step) but is
-  // read by the Build screen's pickers and Randomise button.
-  const [xmasPack, setXmasPack] = useState(false);
-  useEffect(() => {
-    loadChristmasPack().then(setXmasPack).catch(() => {});
-  }, []);
-  const toggleChristmasPack = () => {
-    setXmasPack((current) => {
-      const next = !current;
-      saveChristmasPack(next);
-      return next;
-    });
-  };
   const insets = useSafeAreaInsets();
   // Kept separate from the big settings state object: the error log is
   // read-mostly and its failures must never disturb the rest of the screen.
@@ -1195,47 +1181,6 @@ export default function SettingsScreen() {
               </Pressable>
             );
           })}
-        </View>
-        <Text style={styles.inputLabel}>Christmas pack</Text>
-        <Text style={styles.hint}>
-          Narrows the Build screen's pickers to festive options (Santa, snow,
-          candlelight, red and gold) and keeps Randomise inside the pack.
-        </Text>
-        <View style={styles.buttonRow}>
-          <Pressable
-            style={[
-              styles.button,
-              styles.buttonSecondary,
-              !xmasPack && styles.chipActive,
-            ]}
-            onPress={() => !xmasPack && toggleChristmasPack()}
-          >
-            <Text
-              style={[
-                styles.buttonSecondaryText,
-                !xmasPack && styles.chipActiveText,
-              ]}
-            >
-              Off
-            </Text>
-          </Pressable>
-          <Pressable
-            style={[
-              styles.button,
-              styles.buttonSecondary,
-              xmasPack && styles.chipActive,
-            ]}
-            onPress={() => xmasPack && toggleChristmasPack()}
-          >
-            <Text
-              style={[
-                styles.buttonSecondaryText,
-                xmasPack && styles.chipActiveText,
-              ]}
-            >
-              {'\uD83C\uDF84 On'}
-            </Text>
-          </Pressable>
         </View>
       </SettingsCard>
 

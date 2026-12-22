@@ -1,13 +1,17 @@
 # How to build a prompt
 
 The Build screen turns a few taps into one sentence that the image model can
-follow. Nothing here is required: leave a row alone and it simply drops out of
-the sentence. The preview under the rows always shows exactly what will be sent.
+follow. The line at the top is the whole flow: **1** pick a few options,
+**2** check the preview, **3** Use this prompt — which stays pinned at the
+bottom of the screen. Nothing here is required: leave a row alone and it
+simply drops out of the sentence. The preview under the rows always shows
+exactly what will be sent.
 
 ## The rows, top to bottom
 
-**Recipe** — a fill-in-the-blank template. Pick one and the rows below are
-replaced by that recipe's own slots. Ignore it if you want to build by hand.
+**Christmas pack** — the switch above the pickers. On, every picker narrows
+to festive options (Santa, snow, candlelight, red and gold) and Randomise
+becomes 🎄 Randomise, which only deals pack picks. Remembered between visits.
 
 **Mode** — the overall finish (Cinematic, Anime, Pixel Art, Watercolor-ish…).
 A mode adds its own wording and its own Avoid list, so it colours the whole
@@ -37,10 +41,27 @@ teal highlights. (Type your own if the list has no word for it.)
 
 **Atmosphere** — what is in the air: snow, fog, embers, rain.
 
+## Switches and extras, below the pickers
+
+**Recipe** — a fill-in-the-blank template. Pick one and the rows are replaced
+by that recipe's own slots. Ignore it to build by hand.
+
+**Sessions** — saved setups from this phone; a session can carry the prompt
+and engine too, not just the sentence.
+
+**Keep subject literal** — under the preview. On, your Subject text reaches
+the prompt exactly as typed; off, bank aliases enrich it ("tree frog" becomes
+"detailed tree frog on branch").
+
+**Check prompt** — audits the finished sentence against the rows: what landed,
+what is missing, and optional strengthened wording you can apply with one tap.
+
 ## The buttons
 
-- **Use this prompt** hands the sentence (and the mode's Avoid list) to Generate.
+- **Use this prompt** is pinned to the bottom of the screen, so it is always
+  in reach. It hands the sentence (and the mode's Avoid list) to Generate.
 - **🎲 Randomise** fills every row at once — a good way to find words you like.
+  **🎄 Randomise** while the Christmas pack is on.
 - **Clear all** can be undone for a few seconds.
 - In any sheet, the field at the top lets you type your own value; long lists
   also have a filter, and the last few picks come back as **Recent** chips.
