@@ -196,6 +196,8 @@ export default function PromptBuilderScreen() {
   // "Use this prompt" sends instead of the composed text; Reset clears it.
   const [checkOpen, setCheckOpen] = useState(false);
   const [promptOverride, setPromptOverride] = useState(null);
+  // Height of the pinned "Use this prompt" bar, reserved as scroll padding.
+  const [barHeight, setBarHeight] = useState(0);
 
   const refreshRecipeStore = useCallback(async () => {
     try {
@@ -730,55 +732,21 @@ export default function PromptBuilderScreen() {
       style={styles.screen}
     >
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]}
+        contentContainerStyle={[
+          styles.content,
+          // End the scroll clear of the pinned action bar measured below.
+          { paddingBottom: barHeight + spacing.lg },
+        ]}
         keyboardShouldPersistTaps="handled"
       >
+        <Text style={styles.hintLine}>
+          1 Pick a few options {'→'} 2 Check the preview {'→'} 3 Use this prompt
+        </Text>
         <Text style={styles.intro}>
           {recipe
             ? 'Pick a value for each slot, type your own, or roll them all. Anything you leave unset simply drops out of the sentence.'
             : 'Tap a row to choose, or type your own value in the sheet. Anything left unset is simply left out of the prompt.'}
         </Text>
-
-        {/* Recipes sit above the rows because choosing one replaces the rows
-            with its slots. The row stays put in recipe mode, so there is always
-            one tap back to the list. */}
-        <Pressable
-          style={[styles.row, recipe && styles.rowActive]}
-          onPress={() => setRecipeListOpen(true)}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: recipeListOpen }}
-        >
-          <Text style={styles.rowLabel}>Recipe</Text>
-          <View style={styles.rowValueWrap}>
-            <Text
-              style={[styles.rowValue, !recipe && styles.rowValueEmpty]}
-              numberOfLines={1}
-            >
-              {recipe ? recipe.name : 'None'}
-            </Text>
-            <Text style={styles.rowChevron}>▸</Text>
-          </View>
-        </Pressable>
-
-        {/* Sessions sit under Recipes: both remember setups, but a session
-            also carries the prompt and (when saved on Generate) the engine
-            and size, where a recipe is only the sentence. */}
-        <Pressable
-          style={styles.row}
-          onPress={() => setSessionsOpen(true)}
-          accessibilityRole="button"
-        >
-          <Text style={styles.rowLabel}>Sessions</Text>
-          <View style={styles.rowValueWrap}>
-            <Text
-              style={[styles.rowValue, sessions.length === 0 && styles.rowValueEmpty]}
-              numberOfLines={1}
-            >
-              {sessions.length > 0 ? `${sessions.length} saved` : 'None'}
-            </Text>
-            <Text style={styles.rowChevron}>▸</Text>
-          </View>
-        </Pressable>
 
         {/* The pack toggle lives in Settings > Appearance; when it's on the
             pickers below are already filtered, so just say so. */}
@@ -840,6 +808,48 @@ export default function PromptBuilderScreen() {
           );
         })
         )}
+
+        {/* Recipes and Sessions are power features, so they sit below the
+            everyday rows: still one tap away, but they no longer push the
+            eight pickers down the first screen. The Recipe row stays put in
+            recipe mode, so there is always one tap back to the list. */}
+        <Pressable
+          style={[styles.row, recipe && styles.rowActive]}
+          onPress={() => setRecipeListOpen(true)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: recipeListOpen }}
+        >
+          <Text style={styles.rowLabel}>Recipe</Text>
+          <View style={styles.rowValueWrap}>
+            <Text
+              style={[styles.rowValue, !recipe && styles.rowValueEmpty]}
+              numberOfLines={1}
+            >
+              {recipe ? recipe.name : 'None'}
+            </Text>
+            <Text style={styles.rowChevron}>▸</Text>
+          </View>
+        </Pressable>
+
+        {/* Sessions sit under Recipes: both remember setups, but a session
+            also carries the prompt and (when saved on Generate) the engine
+            and size, where a recipe is only the sentence. */}
+        <Pressable
+          style={styles.row}
+          onPress={() => setSessionsOpen(true)}
+          accessibilityRole="button"
+        >
+          <Text style={styles.rowLabel}>Sessions</Text>
+          <View style={styles.rowValueWrap}>
+            <Text
+              style={[styles.rowValue, sessions.length === 0 && styles.rowValueEmpty]}
+              numberOfLines={1}
+            >
+              {sessions.length > 0 ? `${sessions.length} saved` : 'None'}
+            </Text>
+            <Text style={styles.rowChevron}>▸</Text>
+          </View>
+        </Pressable>
 
         <Text style={styles.sectionLabel}>Preview</Text>
         <View style={styles.previewCard}>
@@ -905,14 +915,6 @@ export default function PromptBuilderScreen() {
           </Pressable>
         )}
 
-        <Pressable
-          style={[styles.primaryButton, !preview && styles.primaryButtonDisabled]}
-          onPress={usePrompt}
-          disabled={!preview}
-        >
-          <Text style={styles.primaryButtonText}>Use this prompt</Text>
-        </Pressable>
-
         <View style={styles.buttonRow}>
           <Pressable
             style={styles.secondaryButton}
@@ -938,6 +940,23 @@ export default function PromptBuilderScreen() {
           </View>
         )}
       </ScrollView>
+
+      {/* Pinned to the bottom of the screen (a sibling of the scroll view, so
+          the layout keeps the action visible without absolute positioning).
+          The scroll content reserves this bar's measured height as padding. */}
+      <View
+        style={[styles.footerBar, { paddingBottom: insets.bottom + spacing.sm }]}
+        onLayout={(event) => setBarHeight(event.nativeEvent.layout.height)}
+      >
+        <Pressable
+          style={[styles.primaryButton, !preview && styles.primaryButtonDisabled]}
+          onPress={usePrompt}
+          disabled={!preview}
+          accessibilityRole="button"
+        >
+          <Text style={styles.primaryButtonText}>Use this prompt</Text>
+        </Pressable>
+      </View>
 
       <Modal
         visible={activeSheet !== null}
@@ -1401,6 +1420,20 @@ const styles = themedStyles(() => ({
     fontSize: 13,
     lineHeight: 19,
     marginBottom: spacing.md,
+  },
+  hintLine: {
+    color: colors.accent,
+    fontSize: 13,
+    fontWeight: '700',
+    marginBottom: spacing.xs,
+  },
+  // Pinned bottom action bar - same pattern as GenerateScreen's actionBar.
+  footerBar: {
+    backgroundColor: colors.bg,
+    borderTopColor: colors.border,
+    borderTopWidth: 1,
+    paddingTop: spacing.sm,
+    paddingHorizontal: spacing.lg,
   },
   packHint: {
     color: colors.accent,
