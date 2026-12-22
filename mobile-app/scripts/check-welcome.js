@@ -134,6 +134,11 @@ async function main() {
   // The tour must be honest about the engines, and the key help must name the real card.
   check('the tour mentions the free engine', tutorial.includes('free engine'), 'no mention');
   check('the tour says keys are optional and never anyone else\'s', tutorial.includes('never required') && tutorial.includes("anyone else"), 'ownership line missing');
+  check(
+    'the tour names the bottom tabs (Home, Generate, Gallery, Chat, Settings)',
+    ['Home', 'Generate', 'Gallery', 'Chat', 'Settings'].every((tab) => tutorial.includes(tab)) && tutorial.includes('bottom')
+  );
+  check('the tour points at Prompt history in Settings', tutorial.includes('Prompt history'));
 
   const help = fs.readFileSync(path.join(ROOT, 'src/components/ByokHelpModal.js'), 'utf8');
   check('the key help still walks through Gemini', help.includes('aistudio.google.com/apikey'));

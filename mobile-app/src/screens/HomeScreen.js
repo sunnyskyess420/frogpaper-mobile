@@ -17,7 +17,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import api, { getBaseUrl } from '../services/api';
+import api from '../services/api';
 import {
   loadRotation,
   runOnLaunch,
@@ -356,6 +356,16 @@ export default function HomeScreen() {
 
   const online = status.state === 'online';
   const checking = status.state === 'checking';
+  // Plain-words status line. The server URL, image count and backend version
+  // that used to sit here now live in Settings (Connection and About).
+  const serverCount =
+    status.info && typeof status.info.images_count === 'number' ? status.info.images_count : null;
+  const onlineDetail =
+    serverCount === null
+      ? 'Ready to make wallpapers.'
+      : serverCount === 1
+        ? '1 wallpaper ready to browse.'
+        : `${serverCount} wallpapers ready to browse.`;
 
   const actions = [
     {
@@ -409,7 +419,7 @@ export default function HomeScreen() {
             <View style={styles.statusTextWrap}>
               <Text style={styles.statusText}>Waking the server...</Text>
               <Text style={styles.statusDetail}>
-                The cloud backend can take up to a minute to answer after sitting idle.
+                This can take up to a minute when it has been idle.
               </Text>
             </View>
           </>
@@ -417,12 +427,22 @@ export default function HomeScreen() {
           <>
             <View style={[styles.dot, online ? styles.dotOnline : styles.dotOffline]} />
             <View style={styles.statusTextWrap}>
-              <Text style={styles.statusText}>{online ? 'Backend online' : 'Backend offline'}</Text>
+              <Text style={styles.statusText}>{online ? 'Server is awake' : 'Server is napping'}</Text>
               <Text style={styles.statusDetail}>
                 {online
-                  ? `${getBaseUrl()}  |  ${status.info.images_count} images  |  v${status.info.version}`
-                  : `Cannot reach ${getBaseUrl()}. Check Settings for connection options.`}
+                  ? onlineDetail
+                  : 'Could not reach the server. Check your connection, then try again.'}
               </Text>
+              {!online && (
+                <Pressable
+                  style={styles.retryButton}
+                  onPress={checkBackend}
+                  accessibilityRole="button"
+                  accessibilityLabel="Try again"
+                >
+                  <Text style={styles.retryButtonText}>Try again</Text>
+                </Pressable>
+              )}
             </View>
           </>
         )}
@@ -621,6 +641,22 @@ const styles = themedStyles(() => ({
     color: colors.muted,
     fontSize: 13,
     marginTop: 2,
+  },
+  // Shown inside the status card only when the server could not be reached.
+  retryButton: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.control,
+    borderColor: colors.controlBorder,
+    borderWidth: 1,
+    borderRadius: radii.sm,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    marginTop: spacing.sm,
+  },
+  retryButtonText: {
+    color: colors.onControl,
+    fontSize: 13,
+    fontWeight: '700',
   },
   queueCard: {
     backgroundColor: colors.card,

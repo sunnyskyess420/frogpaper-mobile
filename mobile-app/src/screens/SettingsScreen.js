@@ -1701,7 +1701,7 @@ export default function SettingsScreen() {
 
       <SettingsCard
         title="Help"
-        summary="Prompt guide and AI keys"
+        summary="Prompt guide, AI keys & welcome tour"
         open={openCards.help}
         onPress={() => toggleCard('help')}
       >
@@ -1717,6 +1717,10 @@ export default function SettingsScreen() {
           <Text style={styles.helpRowText}>How do I get AI keys?</Text>
           <Text style={styles.chevron}>{'\u25B8'}</Text>
         </Pressable>
+        <Pressable style={styles.helpRow} onPress={showWelcomeAgain} accessibilityRole="button">
+          <Text style={styles.helpRowText}>Show the welcome tour again</Text>
+          <Text style={styles.chevron}>{'\u25B8'}</Text>
+        </Pressable>
       </SettingsCard>
 
       <SettingsCard
@@ -1729,6 +1733,22 @@ export default function SettingsScreen() {
           <Text style={styles.aboutKey}>App</Text>
           <Text style={styles.aboutValue}>{`FrogPaper Mobile ${APP_VERSION}`}</Text>
         </View>
+        <View style={styles.aboutRow}>
+          <Text style={styles.aboutKey}>Server</Text>
+          <Text style={styles.aboutValue}>{getBaseUrl()}</Text>
+        </View>
+        {state.health && state.health.version ? (
+          <View style={styles.aboutRow}>
+            <Text style={styles.aboutKey}>Server version</Text>
+            <Text style={styles.aboutValue}>
+              {`v${state.health.version}${
+                typeof state.health.images_count === 'number'
+                  ? ` \u00B7 ${state.health.images_count} wallpapers`
+                  : ''
+              }`}
+            </Text>
+          </View>
+        ) : null}
 
 
             <View style={styles.subBlock}>

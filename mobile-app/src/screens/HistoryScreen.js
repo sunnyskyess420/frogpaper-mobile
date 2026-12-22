@@ -1,6 +1,7 @@
-// Prompt history - every prompt your wallpapers were made from, newest first,
-// with one-tap "Make again" (fire it straight away) or "Edit" (load it into
-// Generate).
+// Prompt history - every prompt your wallpapers were made from, newest first.
+// "Edit" (the filled button) loads the prompt into Generate so nothing runs
+// until the user presses Generate; "Make again" is the quieter button that
+// fires it straight away.
 //
 // Built from the phone's own gallery first (each saved image carries the prompt
 // it was made from), so it works offline and survives the server's storage being
@@ -44,6 +45,9 @@ export default function HistoryScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
   const [query, setQuery] = useState('');
+  // Prompt whose "Make again" tap has started a generation - guards a second
+  // tap and shows "Starting..." on that row until Generate opens.
+  const [startingPrompt, setStartingPrompt] = useState(null);
   const listRef = useRef(null);
   const [showScrollTop, setShowScrollTop] = useState(false);
 
@@ -119,6 +123,10 @@ export default function HistoryScreen() {
   );
 
   const makeAgain = (item) => {
+    if (startingPrompt !== null) {
+      return;
+    }
+    setStartingPrompt(item.prompt);
     const nonce = Date.now();
     // History is on the root stack; Generate lives inside the tab navigator.
     // The entry's own Avoid list travels with it - regenerating without it is
@@ -166,11 +174,24 @@ export default function HistoryScreen() {
         </Text>
       ) : null}
       <View style={styles.actionRow}>
-        <Pressable style={styles.primaryButton} onPress={() => makeAgain(item)}>
-          <Text style={styles.primaryButtonText}>Make again</Text>
+        <Pressable
+          style={styles.primaryButton}
+          onPress={() => editPrompt(item)}
+          accessibilityRole="button"
+          accessibilityLabel="Edit prompt"
+        >
+          <Text style={styles.primaryButtonText}>Edit</Text>
         </Pressable>
-        <Pressable style={styles.secondaryButton} onPress={() => editPrompt(item)}>
-          <Text style={styles.secondaryButtonText}>Edit</Text>
+        <Pressable
+          style={styles.secondaryButton}
+          onPress={() => makeAgain(item)}
+          disabled={startingPrompt !== null}
+          accessibilityRole="button"
+          accessibilityLabel="Make again now"
+        >
+          <Text style={styles.secondaryButtonText}>
+            {startingPrompt === item.prompt ? 'Starting\u2026' : 'Make again'}
+          </Text>
         </Pressable>
       </View>
     </View>
@@ -235,8 +256,8 @@ export default function HistoryScreen() {
             )}
             {error === null && items.length > 0 && (
               <Text style={styles.hint}>
-                Prompts your wallpapers were made from. Tap "Make again" to generate from
-                one, or "Edit" to tweak it first.
+                Tap "Edit" to load a prompt into Generate, or "Make again" to start it
+                straight away.
               </Text>
             )}
           </View>

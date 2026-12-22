@@ -40,7 +40,8 @@ const STEPS = [
     title: 'Keep the ones you like',
     lines: [
       'Save to your phone, or set it as your wallpaper straight away.',
-      'In Settings you can let FrogPaper change it once a day on its own.',
+      'The bar at the bottom takes you everywhere: Home, Generate, Gallery, Chat and Settings.',
+      'In Settings you can let FrogPaper change your wallpaper once a day on its own, and find your Prompt history.',
     ],
   },
 ];
@@ -90,7 +91,7 @@ export default function WelcomeTutorial({ visible, onDone }) {
           </View>
 
           <Text style={styles.footnote}>
-            Step {step + 1} of {STEPS.length} · You can see this again in Settings
+            Step {step + 1} of {STEPS.length} · See this again in Settings › About & diagnostics
           </Text>
         </View>
       </View>

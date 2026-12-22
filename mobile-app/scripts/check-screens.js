@@ -431,6 +431,13 @@ async function homeAndSettingsShortcuts() {
     });
     await TestRenderer.act(async () => {});
     const homeActions = all(home, 'TouchableOpacity').map((node) => textOf(node));
+    const homeText = textOf(home.toJSON());
+    check(
+      'Home: status card speaks in plain words',
+      /Server is awake|Server is napping|Waking the server/.test(homeText),
+      homeText.slice(0, 120)
+    );
+    check('Home: status card no longer prints a raw server URL', !/https?:\/\//.test(homeText));
     check(
       'Home: Generate, Browse gallery and New wallpaper now are the three cards',
       homeActions.length === 3 &&
@@ -499,6 +506,19 @@ async function homeAndSettingsShortcuts() {
     await TestRenderer.act(async () => {
       settings.unmount();
     });
+
+    // Prompt history: Edit is the filled button (nothing runs until Generate is
+    // pressed); Make again is the quiet secondary button with a busy label.
+    const historySource = fs.readFileSync(path.join(ROOT, 'src/screens/HistoryScreen.js'), 'utf8');
+    check(
+      'History: Edit is the primary button',
+      /style=\{styles\.primaryButton\}\s+onPress=\{\(\) => editPrompt\(item\)\}/.test(historySource)
+    );
+    check(
+      'History: Make again is the quieter secondary button',
+      /style=\{styles\.secondaryButton\}\s+onPress=\{\(\) => makeAgain\(item\)\}/.test(historySource)
+    );
+    check('History: Make again guards double taps and shows a starting label', historySource.includes('Starting') && historySource.includes('setStartingPrompt'));
   } finally {
     navModule.useNavigation = originalUseNavigation;
   }
