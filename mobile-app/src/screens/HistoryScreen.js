@@ -273,6 +273,17 @@ export default function HistoryScreen() {
                   ? 'Nothing in your prompt history contains that text.'
                   : 'Generate a wallpaper and its prompt shows up here, ready to reuse. Wallpapers you saved before this feature existed may not appear.'}
               </Text>
+              {!query.trim() && (
+                <Pressable
+                  style={styles.emptyButton}
+                  onPress={() =>
+                    navigation.navigate('Tabs', { screen: 'Generate' }, { pop: true })
+                  }
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.emptyButtonText}>Go to Generate</Text>
+                </Pressable>
+              )}
             </View>
           ) : null
         }
@@ -445,5 +456,20 @@ const styles = themedStyles(() => ({
     fontSize: 14,
     textAlign: 'center',
     marginTop: spacing.sm,
+  },
+  // One filled button inside the empty state so the screen offers a way forward.
+  emptyButton: {
+    backgroundColor: colors.accent,
+    borderRadius: radii.sm,
+    paddingVertical: 12,
+    paddingHorizontal: spacing.lg,
+    marginTop: spacing.md,
+    alignItems: 'center',
+  },
+  emptyButtonText: {
+    color: colors.bg,
+    fontSize: 15,
+    fontWeight: '800',
+    textAlign: 'center',
   },
 }));

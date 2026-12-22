@@ -1165,7 +1165,12 @@ export default function GenerateScreen() {
             <Text style={styles.sectionLabel}>★ Favorite prompts</Text>
             {favorites.map((text) => (
               <View key={text} style={styles.favChip}>
-                <Pressable style={styles.favChipMain} onPress={() => setPrompt(text)}>
+                <Pressable
+                  style={styles.favChipMain}
+                  onPress={() => setPrompt(text)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Use saved prompt: ${text}`}
+                >
                   <Text style={styles.ideaText} numberOfLines={1}>
                     {text}
                   </Text>
@@ -1174,6 +1179,8 @@ export default function GenerateScreen() {
                   hitSlop={8}
                   style={styles.favChipDelete}
                   onPress={() => removeFavorite(text)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Remove saved prompt"
                 >
                   <Text style={styles.favChipDeleteText}>✕</Text>
                 </Pressable>

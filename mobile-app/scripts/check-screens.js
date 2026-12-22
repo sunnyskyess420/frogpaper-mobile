@@ -535,6 +535,10 @@ async function homeAndSettingsShortcuts() {
     );
     check('Generate: one generation at a time (double-tap guard)', /if \(loading\) \{\s+return;\s+\}/.test(generateSource));
     check('Generate: Open gallery is a quiet link under the actions', generateSource.includes('resultGalleryLink'));
+    check(
+      'Generate: icon-only remove button for saved prompts is labelled',
+      generateSource.includes('accessibilityLabel="Remove saved prompt"')
+    );
     const detailSource = fs.readFileSync(path.join(ROOT, 'src/screens/DetailScreen.js'), 'utf8');
     check(
       'Detail: target picker is labelled Use it on',
@@ -543,6 +547,21 @@ async function homeAndSettingsShortcuts() {
     check(
       'Detail: Share, Add text and Generate again share one secondary grid',
       detailSource.includes('styles.secondaryGrid') && detailSource.includes('styles.gridButton')
+    );
+    const gallerySource = fs.readFileSync(path.join(ROOT, 'src/screens/GalleryScreen.js'), 'utf8');
+    check(
+      'Gallery: every tile has a visible more-options button opening the action sheet',
+      gallerySource.includes('styles.moreBadge') && gallerySource.includes('setSheetItem(item)')
+    );
+    check('Gallery: the more button is labelled for screen readers', gallerySource.includes('More options for'));
+    check('Gallery: tile tip mentions the more button', gallerySource.includes('or long-press it'));
+    check(
+      'Gallery: empty states offer a way forward',
+      (gallerySource.match(/styles\.emptyButton\b/g) || []).length >= 2
+    );
+    check(
+      'History: empty state offers Go to Generate',
+      historySource.includes('Go to Generate') && historySource.includes("screen: 'Generate'")
     );
   } finally {
     navModule.useNavigation = originalUseNavigation;

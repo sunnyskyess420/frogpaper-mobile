@@ -921,17 +921,30 @@ export default function GalleryScreen() {
             <Text style={styles.checkBadgeText}>{isChecked ? '\u2713' : ''}</Text>
           </View>
         ) : (
-          <Pressable
-            style={styles.starBadge}
-            onPress={() => toggleFavorite(item)}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={isFav ? 'Remove from favourites' : 'Star as a favourite'}
-          >
-            <Text style={[styles.starBadgeText, isFav && styles.starBadgeTextOn]}>
-              {isFav ? '\u2605' : '\u2606'}
-            </Text>
-          </Pressable>
+          <>
+            {/* Visible on every tile: opens the same action sheet as a
+                long-press, so the best actions are never hidden. */}
+            <Pressable
+              style={styles.moreBadge}
+              onPress={() => setSheetItem(item)}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel={`More options for ${caption}`}
+            >
+              <Text style={styles.moreBadgeText}>{'\u22EF'}</Text>
+            </Pressable>
+            <Pressable
+              style={styles.starBadge}
+              onPress={() => toggleFavorite(item)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={isFav ? 'Remove from favourites' : 'Star as a favourite'}
+            >
+              <Text style={[styles.starBadgeText, isFav && styles.starBadgeTextOn]}>
+                {isFav ? '\u2605' : '\u2606'}
+              </Text>
+            </Pressable>
+          </>
         )}
         <Text style={styles.cellCaption} numberOfLines={2}>
           {caption}
@@ -987,7 +1000,8 @@ export default function GalleryScreen() {
             {tipVisible && (
               <View style={styles.tipCard}>
                 <Text style={styles.tipText}>
-                  Tip: long-press a picture for more options (set, star, share, delete).
+                  Tip: tap {'\u22EF'} on a picture (or long-press it) for more options: set, star,
+                  share, delete.
                 </Text>
                 <Pressable
                   style={styles.tipButton}
@@ -1230,19 +1244,32 @@ export default function GalleryScreen() {
             </View>
           ) : phoneMode ? (
             <View style={styles.emptyCard}>
-              <Text style={styles.emptyTitle}>Nothing on this phone yet</Text>
+              <Text style={styles.emptyTitle}>No wallpapers yet</Text>
               <Text style={styles.emptyText}>
-                Generate an image or import from your SD card. Wallpapers you make or
-                save are kept here automatically.
+                Generate your first one, or import one from your SD card. Wallpapers you
+                make or save show up here automatically.
               </Text>
+              <Pressable
+                style={styles.emptyButton}
+                onPress={() => navigation.navigate('Generate')}
+                accessibilityRole="button"
+              >
+                <Text style={styles.emptyButtonText}>Generate a wallpaper</Text>
+              </Pressable>
             </View>
           ) : (
             <View style={styles.emptyCard}>
               <Text style={styles.emptyTitle}>No wallpapers yet</Text>
               <Text style={styles.emptyText}>
-                Generate your first one in the Generate tab, or upload an image from this
-                device.
+                Generate your first one, or upload an image from this device.
               </Text>
+              <Pressable
+                style={styles.emptyButton}
+                onPress={() => navigation.navigate('Generate')}
+                accessibilityRole="button"
+              >
+                <Text style={styles.emptyButtonText}>Generate a wallpaper</Text>
+              </Pressable>
             </View>
           )
         }
@@ -1694,6 +1721,23 @@ const styles = themedStyles(() => ({
   starBadgeTextOn: {
     color: colors.warn,
   },
+  // Visible "more" button (top-left of every tile) - same dark pill look as the
+  // star badge on the opposite corner.
+  moreBadge: {
+    position: 'absolute',
+    top: spacing.xs,
+    left: spacing.xs,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    borderRadius: radii.pill,
+    paddingHorizontal: 8,
+    paddingVertical: 1,
+  },
+  moreBadgeText: {
+    color: colors.onImage,
+    fontSize: 16,
+    lineHeight: 20,
+    fontWeight: '700',
+  },
   cellCaption: {
     color: colors.muted,
     fontSize: 11,
@@ -1712,6 +1756,22 @@ const styles = themedStyles(() => ({
     color: colors.text,
     fontSize: 18,
     fontWeight: '700',
+  },
+  // One filled button inside an empty state so the screen always offers a way
+  // forward.
+  emptyButton: {
+    backgroundColor: colors.accent,
+    borderRadius: radii.sm,
+    paddingVertical: 12,
+    paddingHorizontal: spacing.lg,
+    marginTop: spacing.md,
+    alignItems: 'center',
+  },
+  emptyButtonText: {
+    color: colors.bg,
+    fontSize: 15,
+    fontWeight: '800',
+    textAlign: 'center',
   },
   emptyText: {
     color: colors.muted,
