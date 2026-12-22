@@ -174,6 +174,10 @@ export default function GalleryScreen() {
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState(() => new Set());
   const [busy, setBusy] = useState(false);
+  // The sort/bucket/ratio chips live in one sheet now; the "+" button opens a
+  // small menu that holds Upload image.
+  const [sortFilterOpen, setSortFilterOpen] = useState(false);
+  const [addMenuOpen, setAddMenuOpen] = useState(false);
   // useFocusEffect below must know whether the grid already has images without
   // re-subscribing on every render (which would make it reload in a loop).
   const imageCountRef = useRef(0);
@@ -749,6 +753,9 @@ export default function GalleryScreen() {
     bucket !== 'all' ||
     ratio !== 'all';
 
+  // One-line summary on the collapsed "Sort & filter" trigger.
+  const sortFilterSummary = `${(SORT_OPTIONS.find((o) => o.id === sortBy) || {}).label || sortBy} · ${BUCKET_LABELS[bucket]} · ${ratio === 'all' ? 'Any ratio' : RATIO_FILTERS[ratio].label}`;
+
   // ---- Tags ---------------------------------------------------------------
   // The chips above the grid: every tag with how many pictures carry it.
   const tagChips = useMemo(() => tagSummary(tagMap), [tagMap]);
@@ -1057,64 +1064,20 @@ export default function GalleryScreen() {
                   autoCapitalize="none"
                   returnKeyType="search"
                 />
-                <View style={styles.sortRow}>
-                  {SORT_OPTIONS.map((option) => {
-                    const active = sortBy === option.id;
-                    return (
-                      <Pressable
-                        key={option.id}
-                        style={[styles.sortChip, active && styles.sortChipActive]}
-                        onPress={() => setSortBy(option.id)}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: active }}
-                      >
-                        <Text style={[styles.sortChipText, active && styles.sortChipTextActive]}>
-                          {option.label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-                <View style={styles.sortRow}>
-                  {BUCKETS.map((id) => {
-                    const active = bucket === id;
-                    return (
-                      <Pressable
-                        key={id}
-                        style={[styles.sortChip, active && styles.sortChipActive]}
-                        onPress={() => setBucket(id)}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: active }}
-                      >
-                        <Text style={[styles.sortChipText, active && styles.sortChipTextActive]}>
-                          {BUCKET_LABELS[id]} {bucketCounts[id]}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-                <View style={styles.sortRow}>
-                  {[{ id: 'all', label: 'Any ratio' }, ...RATIO_IDS.map((id) => ({ id, label: RATIO_FILTERS[id].label }))].map(
-                    (option) => {
-                      const active = ratio === option.id;
-                      return (
-                        <Pressable
-                          key={option.id}
-                          style={[styles.sortChip, active && styles.sortChipActive]}
-                          onPress={() => setRatio(option.id)}
-                          accessibilityRole="button"
-                          accessibilityState={{ selected: active }}
-                        >
-                          <Text style={[styles.sortChipText, active && styles.sortChipTextActive]}>
-                            {option.id === 'all'
-                              ? option.label
-                              : `${option.label} ${ratioCounts[option.id]}`}
-                          </Text>
-                        </Pressable>
-                      );
-                    }
-                  )}
-                </View>
+                {/* Sort, bucket and ratio used to be three rows of chips;
+                    they now live in one sheet behind this single trigger. */}
+                <Pressable
+                  style={styles.filterRow}
+                  onPress={() => setSortFilterOpen(true)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Sort and filter. Currently: ${sortFilterSummary}`}
+                >
+                  <Text style={styles.filterRowLabel}>Sort & filter</Text>
+                  <Text style={styles.filterRowValue} numberOfLines={1}>
+                    {sortFilterSummary}
+                  </Text>
+                  <Text style={styles.filterRowChevron}>▾</Text>
+                </Pressable>
                 <Pressable
                   style={[styles.favToggle, favoritesOnly && styles.favToggleActive]}
                   onPress={() => setFavoritesOnly((prev) => !prev)}
@@ -1209,25 +1172,32 @@ export default function GalleryScreen() {
               </>
             )}
 
-            {!offlineNoList && (
-              <Text style={styles.header}>
-                {filtersActive
-                  ? `${visible.length} of ${total} shown`
-                  : `${total} wallpaper${total === 1 ? '' : 's'}`}{' '}
-                {phoneMode ? 'on this phone' : staleList !== null ? 'saved on this phone' : 'on the server'}
-              </Text>
-            )}
-            <Pressable
-              style={[styles.uploadButton, uploading && styles.uploadButtonBusy]}
-              onPress={pickAndUpload}
-              disabled={uploading}
-            >
-              {uploading ? (
-                <ActivityIndicator color={colors.bg} />
-              ) : (
-                <Text style={styles.uploadButtonText}>Upload image</Text>
+            {/* Count on the left, compact "+" menu on the right - Upload
+                image lives inside it (one extra tap, always reachable even
+                when the gallery is empty). */}
+            <View style={styles.countRow}>
+              {!offlineNoList && (
+                <Text style={styles.header}>
+                  {filtersActive
+                    ? `${visible.length} of ${total} shown`
+                    : `${total} wallpaper${total === 1 ? '' : 's'}`}{' '}
+                  {phoneMode ? 'on this phone' : staleList !== null ? 'saved on this phone' : 'on the server'}
+                </Text>
               )}
-            </Pressable>
+              <Pressable
+                style={[styles.addButton, uploading && styles.uploadButtonBusy]}
+                onPress={() => setAddMenuOpen(true)}
+                disabled={uploading}
+                accessibilityRole="button"
+                accessibilityLabel={uploading ? 'Uploading image' : 'Add a wallpaper to the gallery'}
+              >
+                {uploading ? (
+                  <ActivityIndicator color={colors.bg} size="small" />
+                ) : (
+                  <Text style={styles.addButtonText}>+</Text>
+                )}
+              </Pressable>
+            </View>
           </View>
         }
         ListEmptyComponent={
@@ -1315,6 +1285,114 @@ export default function GalleryScreen() {
               <Text style={[styles.sheetRowText, styles.sheetRowTextDanger]}>Delete</Text>
             </Pressable>
             <Pressable style={styles.sheetCancel} onPress={() => setSheetItem(null)}>
+              <Text style={styles.sheetCancelText}>Cancel</Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
+
+      {/* Sort & filter sheet: the three chip groups that used to sit inline
+          in the header, grouped under labels. */}
+      <Modal
+        visible={sortFilterOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSortFilterOpen(false)}
+      >
+        <Pressable style={styles.sheetBackdrop} onPress={() => setSortFilterOpen(false)}>
+          <View style={[styles.filterSheet, { paddingBottom: insets.bottom + spacing.md }]}>
+            <Text style={styles.sheetTitle}>Sort & filter</Text>
+            <ScrollView style={styles.filterScroll} keyboardShouldPersistTaps="handled">
+              <Text style={styles.filterGroupLabel}>Sort</Text>
+              <View style={styles.sortRow}>
+                {SORT_OPTIONS.map((option) => {
+                  const active = sortBy === option.id;
+                  return (
+                    <Pressable
+                      key={option.id}
+                      style={[styles.sortChip, active && styles.sortChipActive]}
+                      onPress={() => setSortBy(option.id)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                    >
+                      <Text style={[styles.sortChipText, active && styles.sortChipTextActive]}>
+                        {option.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <Text style={styles.filterGroupLabel}>Show</Text>
+              <View style={styles.sortRow}>
+                {BUCKETS.map((id) => {
+                  const active = bucket === id;
+                  return (
+                    <Pressable
+                      key={id}
+                      style={[styles.sortChip, active && styles.sortChipActive]}
+                      onPress={() => setBucket(id)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                    >
+                      <Text style={[styles.sortChipText, active && styles.sortChipTextActive]}>
+                        {BUCKET_LABELS[id]} {bucketCounts[id]}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <Text style={styles.filterGroupLabel}>Ratio</Text>
+              <View style={styles.sortRow}>
+                {[{ id: 'all', label: 'Any ratio' }, ...RATIO_IDS.map((id) => ({ id, label: RATIO_FILTERS[id].label }))].map(
+                  (option) => {
+                    const active = ratio === option.id;
+                    return (
+                      <Pressable
+                        key={option.id}
+                        style={[styles.sortChip, active && styles.sortChipActive]}
+                        onPress={() => setRatio(option.id)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                      >
+                        <Text style={[styles.sortChipText, active && styles.sortChipTextActive]}>
+                          {option.id === 'all'
+                            ? option.label
+                            : `${option.label} ${ratioCounts[option.id]}`}
+                        </Text>
+                      </Pressable>
+                    );
+                  }
+                )}
+              </View>
+            </ScrollView>
+            <Pressable style={styles.sheetCancel} onPress={() => setSortFilterOpen(false)}>
+              <Text style={styles.sheetCancelText}>Done</Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
+
+      {/* "+" menu: compact home for gallery-level actions (Upload image). */}
+      <Modal
+        visible={addMenuOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setAddMenuOpen(false)}
+      >
+        <Pressable style={styles.sheetBackdrop} onPress={() => setAddMenuOpen(false)}>
+          <View style={[styles.sheet, { paddingBottom: insets.bottom + spacing.md }]}>
+            <Pressable
+              style={styles.sheetRow}
+              onPress={() => {
+                setAddMenuOpen(false);
+                pickAndUpload();
+              }}
+            >
+              <Text style={styles.sheetRowText}>
+                {uploading ? 'Uploading…' : 'Upload image'}
+              </Text>
+            </Pressable>
+            <Pressable style={styles.sheetCancel} onPress={() => setAddMenuOpen(false)}>
               <Text style={styles.sheetCancelText}>Cancel</Text>
             </Pressable>
           </View>
@@ -1671,20 +1749,81 @@ const styles = themedStyles(() => ({
     marginBottom: spacing.sm,
     marginLeft: spacing.xs,
   },
-  uploadButton: {
+  // Collapsed "Sort & filter" trigger: label left, live summary, chevron.
+  filterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radii.sm,
+    paddingVertical: 10,
+    paddingHorizontal: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  filterRowLabel: {
+    color: colors.text,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  filterRowValue: {
+    flex: 1,
+    color: colors.muted,
+    fontSize: 13,
+  },
+  filterRowChevron: {
+    color: colors.muted,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  filterGroupLabel: {
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+    marginTop: spacing.sm,
+    marginBottom: spacing.xs,
+  },
+  // Taller than the action sheet: three labelled chip groups.
+  filterSheet: {
+    backgroundColor: colors.card,
+    borderTopLeftRadius: radii.lg,
+    borderTopRightRadius: radii.lg,
+    padding: spacing.lg,
+    maxHeight: '75%',
+  },
+  filterScroll: {
+    flexShrink: 1,
+  },
+  countRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  // Compact "+" button - the menu behind it holds Upload image.
+  addButton: {
     backgroundColor: colors.accent,
     borderRadius: radii.sm,
-    paddingVertical: 12,
+    width: 40,
+    height: 40,
     alignItems: 'center',
-    marginBottom: spacing.md,
+    justifyContent: 'center',
+    // Keeps the button on the right even when the count line is hidden
+    // (offline with nothing saved yet).
+    marginLeft: 'auto',
   },
   uploadButtonBusy: {
     opacity: 0.7,
   },
-  uploadButtonText: {
+  addButtonText: {
     color: colors.bg,
-    fontSize: 15,
+    fontSize: 22,
     fontWeight: '800',
+    lineHeight: 24,
     textAlign: 'center',
   },
   row: {
