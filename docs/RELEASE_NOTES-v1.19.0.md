@@ -40,4 +40,4 @@ thing you came for. App-only release; the backend is unchanged at 1.9.47.
 - Signed with the FrogPaper release key; installs over 1.18.0 keeping data.
 - Dogfooded on-device (Moto G Play 2024) during the pass.
 
-**APK SHA-256:** `PENDING`
+**APK SHA-256:** `c3520672e6b520fd107c1e3cef611971d664a81c2bc728a04d4f38ee4b6cdf09`
