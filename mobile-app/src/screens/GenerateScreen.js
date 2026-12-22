@@ -93,6 +93,9 @@ export default function GenerateScreen() {
   // the AI Engine section can explain an empty list instead of just being blank.
   const [providersError, setProvidersError] = useState(null);
   const [providersBusy, setProvidersBusy] = useState(false);
+  // Engine chips start folded into one row that names the current engine;
+  // tapping the row opens the chips (default stays collapsed).
+  const [engineOpen, setEngineOpen] = useState(false);
   const [byok, setByok] = useState({ gemini: false, huggingface: false, replicate: false });
   const [recent, setRecent] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -489,6 +492,10 @@ export default function GenerateScreen() {
   };
 
   const generate = async (overridePrompt) => {
+    // One job at a time: a double tap must not start a second generation.
+    if (loading) {
+      return;
+    }
     // The auto-generate handoff passes the prompt text; onPress handlers pass a
     // press event. Only a string counts as an override.
     const trimmed = (typeof overridePrompt === 'string' ? overridePrompt : prompt).trim();
@@ -730,9 +737,29 @@ export default function GenerateScreen() {
           )}
         </View>
 
-        <Text style={styles.sectionLabel}>AI Engine</Text>
+        {/* The engine chips used to sit open above More options, which made the
+            top of Generate read like a settings page. The current engine stays
+            visible in one row; the chips open on tap. */}
         {providers.length > 0 ? (
-          <View style={styles.presets}>
+          <>
+            <Pressable
+              style={[styles.moreToggle, styles.engineToggle]}
+              onPress={() => setEngineOpen((open) => !open)}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: engineOpen }}
+              accessibilityLabel={`AI Engine: ${selectedProvider ? selectedProvider.name : 'default'}`}
+            >
+              <View style={styles.moreToggleText}>
+                <Text style={styles.moreToggleTitle}>AI Engine</Text>
+                <Text style={styles.moreSummary} numberOfLines={1}>
+                  {selectedProvider ? selectedProvider.name : 'Default'}
+                </Text>
+              </View>
+              <Text style={styles.moreChevron}>{engineOpen ? '\u25BE' : '\u25B8'}</Text>
+            </Pressable>
+            {engineOpen && (
+              <View style={styles.engineBody}>
+          <View style={[styles.presets, styles.engineChips]}>
             {providers.map((provider) => {
               const usable = isUsable(provider);
               return (
@@ -777,6 +804,17 @@ export default function GenerateScreen() {
               );
             })}
           </View>
+                {selectedProvider && (
+                  <Text style={styles.providerHint}>{selectedProvider.description}</Text>
+                )}
+                {providers.some((p) => !isUsable(p)) && (
+                  <Text style={styles.engineHint}>
+                    Greyed engines need your own key - tap one to see how.
+                  </Text>
+                )}
+              </View>
+            )}
+          </>
         ) : providersError ? (
           <View style={styles.engineErrorCard}>
             <Text style={styles.engineErrorTitle}>
@@ -802,16 +840,6 @@ export default function GenerateScreen() {
         ) : null}
         {providers.length > 0 && engineNotice && (
           <Text style={styles.engineNotice}>{engineNotice}</Text>
-        )}
-        {providers.length > 0 && providers.some((p) => !isUsable(p)) && (
-          <Text style={styles.engineHint}>
-            Greyed engines need your own key - tap one to see how.
-          </Text>
-        )}
-        {selectedProvider && (
-          <Text style={styles.providerHint}>
-            {selectedProvider.description}
-          </Text>
         )}
 
         {/* Size, Avoid and Seed used to push the action below the fold, so they
@@ -1054,49 +1082,78 @@ export default function GenerateScreen() {
                 {saveNotice.text}
               </Text>
             )}
-            {/* Four actions, two per row on a phone: the labels stay readable
-                instead of being squeezed onto one line. */}
+            {/* One clear next step: set it as wallpaper (or save it, if this
+                phone cannot set wallpapers). Saving, making another and
+                opening the gallery are quieter actions underneath. */}
             <View style={styles.resultActions}>
-              <Pressable
-                style={[
-                  styles.resultActionPrimary,
-                  (saving || wallpaperBusy) && styles.saveButtonBusy,
-                ]}
-                onPress={saveResult}
-                disabled={saving || wallpaperBusy}
-              >
-                {saving ? (
-                  <ActivityIndicator color={colors.bg} />
-                ) : (
-                  <Text style={styles.resultActionPrimaryText}>Save to device</Text>
-                )}
-              </Pressable>
+              {capabilities.canSetWallpaper ? (
+                <Pressable
+                  style={[
+                    styles.resultActionPrimary,
+                    styles.resultActionWide,
+                    (saving || wallpaperBusy) && styles.saveButtonBusy,
+                  ]}
+                  onPress={setResultAsWallpaper}
+                  disabled={saving || wallpaperBusy}
+                  accessibilityRole="button"
+                >
+                  {wallpaperBusy ? (
+                    <ActivityIndicator color={colors.bg} />
+                  ) : (
+                    <Text style={styles.resultActionPrimaryText}>Set as wallpaper</Text>
+                  )}
+                </Pressable>
+              ) : (
+                <Pressable
+                  style={[
+                    styles.resultActionPrimary,
+                    styles.resultActionWide,
+                    (saving || wallpaperBusy) && styles.saveButtonBusy,
+                  ]}
+                  onPress={saveResult}
+                  disabled={saving || wallpaperBusy}
+                  accessibilityRole="button"
+                >
+                  {saving ? (
+                    <ActivityIndicator color={colors.bg} />
+                  ) : (
+                    <Text style={styles.resultActionPrimaryText}>Save to device</Text>
+                  )}
+                </Pressable>
+              )}
               {capabilities.canSetWallpaper && (
                 <Pressable
                   style={[
                     styles.resultAction,
                     (saving || wallpaperBusy) && styles.saveButtonBusy,
                   ]}
-                  onPress={setResultAsWallpaper}
+                  onPress={saveResult}
                   disabled={saving || wallpaperBusy}
+                  accessibilityRole="button"
                 >
-                  {wallpaperBusy ? (
+                  {saving ? (
                     <ActivityIndicator color={colors.accent} />
                   ) : (
-                    <Text style={styles.resultActionText}>Set as wallpaper</Text>
+                    <Text style={styles.resultActionText}>Save to device</Text>
                   )}
                 </Pressable>
               )}
               <Pressable
                 style={styles.resultAction}
-                onPress={() => navigation.navigate('Gallery')}
+                onPress={() => generate()}
+                disabled={loading}
+                accessibilityRole="button"
               >
-                <Text style={styles.resultActionText}>Open gallery</Text>
-              </Pressable>
-              <Pressable style={styles.resultAction} onPress={() => generate()}>
                 <Text style={styles.resultActionText}>Generate again</Text>
               </Pressable>
             </View>
+            <Pressable
+              style={styles.resultGalleryLink}
+              onPress={() => navigation.navigate('Gallery')}
+              accessibilityRole="button"
+            >
+              <Text style={styles.resultGalleryLinkText}>Open gallery {'\u25B8'}</Text>
+            </Pressable>
           </View>
         )}
 
@@ -1174,9 +1231,13 @@ export default function GenerateScreen() {
           style={[styles.generateButton, loading && styles.generateButtonDisabled]}
           onPress={() => generate()}
           disabled={loading}
+          accessibilityRole="button"
         >
           {loading ? (
-            <ActivityIndicator color={colors.bg} />
+            <View style={styles.busyRow}>
+              <ActivityIndicator color={colors.bg} />
+              <Text style={styles.generateButtonText}>{`Painting\u2026 ${elapsed}s`}</Text>
+            </View>
           ) : (
             <Text style={styles.generateButtonText}>Generate wallpaper</Text>
           )}
@@ -1185,7 +1246,7 @@ export default function GenerateScreen() {
         {loading && (
           <View style={styles.loadingRow}>
             <Text style={styles.loadingHint}>
-              FLUX is painting your wallpaper... {elapsed}s elapsed
+              This can take up to a minute. Keep the app open.
             </Text>
             <Pressable style={styles.cancelButton} onPress={cancelGeneration}>
               <Text style={styles.cancelButtonText}>Cancel</Text>
@@ -1572,6 +1633,17 @@ const styles = themedStyles(() => ({
   moreBody: {
     marginTop: spacing.lg,
   },
+  // AI Engine row: one folded row that names the current engine, with the
+  // chips and hints opening inside engineBody when tapped.
+  engineToggle: {
+    marginBottom: spacing.md,
+  },
+  engineBody: {
+    marginBottom: spacing.sm,
+  },
+  engineChips: {
+    marginBottom: spacing.sm,
+  },
   generateButton: {
     backgroundColor: colors.accent,
     borderRadius: radii.md,
@@ -1586,6 +1658,13 @@ const styles = themedStyles(() => ({
     fontSize: 17,
     fontWeight: '800',
     textAlign: 'center',
+  },
+  // Spinner + "Painting... 12s" shown inside the Generate button while it runs.
+  busyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
   },
   // Pinned bottom action bar.
   actionBar: {
@@ -1788,6 +1867,10 @@ const styles = themedStyles(() => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // The primary result action spans the full card width on its own line.
+  resultActionWide: {
+    flexBasis: '100%',
+  },
   resultActionPrimaryText: {
     color: colors.bg,
     fontSize: 15,
@@ -1810,5 +1893,16 @@ const styles = themedStyles(() => ({
     fontSize: 14,
     fontWeight: '700',
     textAlign: 'center',
+  },
+  // "Open gallery" as a quiet text link under the action buttons.
+  resultGalleryLink: {
+    alignSelf: 'center',
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
+  },
+  resultGalleryLinkText: {
+    color: colors.accent,
+    fontSize: 14,
+    fontWeight: '700',
   },
 }));

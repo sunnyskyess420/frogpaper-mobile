@@ -519,6 +519,31 @@ async function homeAndSettingsShortcuts() {
       /style=\{styles\.secondaryButton\}\s+onPress=\{\(\) => makeAgain\(item\)\}/.test(historySource)
     );
     check('History: Make again guards double taps and shows a starting label', historySource.includes('Starting') && historySource.includes('setStartingPrompt'));
+
+    // Generate & Detail: structure-level checks (driving these screens needs
+    // network mocks, so the guarantees are asserted on their source).
+    const generateSource = fs.readFileSync(path.join(ROOT, 'src/screens/GenerateScreen.js'), 'utf8');
+    check('Generate: AI Engine starts folded', /const \[engineOpen, setEngineOpen\] = useState\(false\)/.test(generateSource));
+    check('Generate: engine chips render only when the row is opened', generateSource.includes('{engineOpen && ('));
+    check(
+      'Generate: result primary action is Set as wallpaper',
+      /styles\.resultActionPrimary,\s+styles\.resultActionWide,[\s\S]{0,160}setResultAsWallpaper/.test(generateSource)
+    );
+    check(
+      'Generate: busy button shows Painting... with elapsed seconds',
+      generateSource.includes('Painting\\u2026') && generateSource.includes('elapsed}s')
+    );
+    check('Generate: one generation at a time (double-tap guard)', /if \(loading\) \{\s+return;\s+\}/.test(generateSource));
+    check('Generate: Open gallery is a quiet link under the actions', generateSource.includes('resultGalleryLink'));
+    const detailSource = fs.readFileSync(path.join(ROOT, 'src/screens/DetailScreen.js'), 'utf8');
+    check(
+      'Detail: target picker is labelled Use it on',
+      detailSource.includes('Use it on') && !detailSource.includes('Set wallpaper on')
+    );
+    check(
+      'Detail: Share, Add text and Generate again share one secondary grid',
+      detailSource.includes('styles.secondaryGrid') && detailSource.includes('styles.gridButton')
+    );
   } finally {
     navModule.useNavigation = originalUseNavigation;
   }

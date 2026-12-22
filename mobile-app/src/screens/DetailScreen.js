@@ -825,76 +825,104 @@ export default function DetailScreen() {
             </View>
           )}
 
-          <Pressable
-            style={[styles.primaryButton, (saving || wallpaperBusy) && styles.buttonBusy]}
-            onPress={doSave}
-            disabled={saving || wallpaperBusy}
-          >
-            {saving ? (
-              <ActivityIndicator color={colors.bg} />
-            ) : (
-              <Text style={styles.primaryButtonText}>Save to device</Text>
-            )}
-          </Pressable>
-
-          {capabilities.canSetWallpaper && (
-            <View style={styles.targetBlock}>
-              <Text style={styles.targetLabel}>Set wallpaper on</Text>
-              <View style={styles.targetRow}>
-                {WALLPAPER_TARGETS.map((option) => {
-                  const active = wallpaperTarget === option.id;
-                  return (
-                    <Pressable
-                      key={option.id}
-                      style={[styles.targetChip, active && styles.targetChipActive]}
-                      onPress={() => setWallpaperTarget(option.id)}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
-                    >
-                      <Text style={[styles.targetChipText, active && styles.targetChipTextActive]}>
-                        {option.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
+          {/* One filled primary button. Setting the wallpaper is what most
+              people open an image to do; if this phone cannot set wallpapers,
+              saving is the primary instead. */}
+          {capabilities.canSetWallpaper ? (
+            <>
+              <View style={styles.targetBlock}>
+                <Text style={styles.targetLabel}>Use it on</Text>
+                <View style={styles.targetRow}>
+                  {WALLPAPER_TARGETS.map((option) => {
+                    const active = wallpaperTarget === option.id;
+                    return (
+                      <Pressable
+                        key={option.id}
+                        style={[styles.targetChip, active && styles.targetChipActive]}
+                        onPress={() => setWallpaperTarget(option.id)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                      >
+                        <Text style={[styles.targetChipText, active && styles.targetChipTextActive]}>
+                          {option.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
               </View>
-            </View>
-          )}
-
-          {capabilities.canSetWallpaper && (
+              <Pressable
+                style={[
+                  styles.primaryButton,
+                  styles.primaryAfterTarget,
+                  (saving || wallpaperBusy) && styles.buttonBusy,
+                ]}
+                onPress={doWallpaper}
+                disabled={saving || wallpaperBusy}
+                accessibilityRole="button"
+              >
+                {wallpaperBusy ? (
+                  <ActivityIndicator color={colors.bg} />
+                ) : (
+                  <Text style={styles.primaryButtonText}>Set as wallpaper</Text>
+                )}
+              </Pressable>
+            </>
+          ) : (
             <Pressable
-              style={[styles.wallpaperButton, (saving || wallpaperBusy) && styles.buttonBusy]}
-              onPress={doWallpaper}
+              style={[styles.primaryButton, (saving || wallpaperBusy) && styles.buttonBusy]}
+              onPress={doSave}
               disabled={saving || wallpaperBusy}
+              accessibilityRole="button"
             >
-              {wallpaperBusy ? (
-                <ActivityIndicator color={colors.accent} />
+              {saving ? (
+                <ActivityIndicator color={colors.bg} />
               ) : (
-                <Text style={styles.wallpaperButtonText}>Set as wallpaper</Text>
+                <Text style={styles.primaryButtonText}>Save to device</Text>
               )}
             </Pressable>
           )}
 
-          <Pressable style={styles.shareButton} onPress={doShare}>
-            <Text style={styles.shareButtonText}>Share</Text>
-          </Pressable>
-
-          <Pressable
-            style={styles.shareButton}
-            onPress={() => setTextSheetOpen(true)}
-            disabled={textBusy}
-          >
-            <Text style={styles.shareButtonText}>Add text</Text>
-          </Pressable>
-
-          {/* Only offered for an image the owner just generated AND that has a
-              stored prompt: without one there is nothing to re-run, so the
-              button is hidden rather than offered and then refused. */}
-          {canGenerateAgain && (
-            <Pressable style={styles.generateAgainButton} onPress={generateAgain}>
-              <Text style={styles.generateAgainButtonText}>Generate again</Text>
+          {/* Quieter actions: equal-width secondary buttons, two per row. */}
+          <View style={styles.secondaryGrid}>
+            {capabilities.canSetWallpaper && (
+              <Pressable
+                style={[styles.gridButton, (saving || wallpaperBusy) && styles.buttonBusy]}
+                onPress={doSave}
+                disabled={saving || wallpaperBusy}
+                accessibilityRole="button"
+              >
+                {saving ? (
+                  <ActivityIndicator color={colors.onControl} />
+                ) : (
+                  <Text style={styles.gridButtonText}>Save to device</Text>
+                )}
+              </Pressable>
+            )}
+            <Pressable style={styles.gridButton} onPress={doShare} accessibilityRole="button">
+              <Text style={styles.gridButtonText}>Share</Text>
             </Pressable>
-          )}
+            <Pressable
+              style={styles.gridButton}
+              onPress={() => setTextSheetOpen(true)}
+              disabled={textBusy}
+              accessibilityRole="button"
+            >
+              <Text style={styles.gridButtonText}>Add text</Text>
+            </Pressable>
+            {/* Only offered for an image the owner just generated AND that has a
+                stored prompt: without one there is nothing to re-run, so the
+                button is hidden rather than offered and then refused. */}
+            {canGenerateAgain && (
+              <Pressable
+                style={styles.gridButton}
+                onPress={generateAgain}
+                accessibilityRole="button"
+              >
+                <Text style={styles.gridButtonText}>Generate again</Text>
+              </Pressable>
+            )}
+          </View>
 
           {confirming ? (
             <View style={styles.confirmCard}>
@@ -1170,51 +1198,33 @@ const styles = themedStyles(() => ({
     fontWeight: '800',
     textAlign: 'center',
   },
+  // Follows the "Use it on" picker, so it sits closer to the chips it acts on.
+  primaryAfterTarget: {
+    marginTop: spacing.sm,
+  },
   buttonBusy: {
     opacity: 0.7,
   },
-  wallpaperButton: {
-    borderColor: colors.accent,
-    borderWidth: 1,
-    borderRadius: radii.md,
-    paddingVertical: 13,
-    alignItems: 'center',
+  // Secondary actions under the primary button: same control fill + border
+  // pair as the app's other secondary buttons, two per row.
+  secondaryGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
     marginTop: spacing.sm,
   },
-  wallpaperButtonText: {
-    color: colors.accent,
-    fontSize: 15,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  // Share sits alongside Save / Set as wallpaper, same control look.
-  shareButton: {
+  gridButton: {
+    flexGrow: 1,
+    flexBasis: '45%',
     backgroundColor: colors.control,
     borderColor: colors.controlBorder,
     borderWidth: 1,
     borderRadius: radii.md,
     paddingVertical: 13,
     alignItems: 'center',
-    marginTop: spacing.sm,
+    justifyContent: 'center',
   },
-  shareButtonText: {
-    color: colors.onControl,
-    fontSize: 15,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  // Same control fill + border pair as the other secondary controls, with a
-  // light centred label.
-  generateAgainButton: {
-    backgroundColor: colors.control,
-    borderColor: colors.controlBorder,
-    borderWidth: 1,
-    borderRadius: radii.md,
-    paddingVertical: 13,
-    alignItems: 'center',
-    marginTop: spacing.sm,
-  },
-  generateAgainButtonText: {
+  gridButtonText: {
     color: colors.onControl,
     fontSize: 15,
     fontWeight: '700',
