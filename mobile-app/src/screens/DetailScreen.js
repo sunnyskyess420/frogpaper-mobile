@@ -734,85 +734,9 @@ export default function DetailScreen() {
             <ProviderFallbackNotice providerId={generatedFallbackFrom} />
           )}
 
-          <View style={styles.infoCard}>
-            <View style={styles.fileBlock}>
-              <Text style={styles.infoKey}>File</Text>
-              <Text style={styles.fileValue} selectable>
-                {detail.filename}
-              </Text>
-            </View>
-            <View style={styles.infoRow}>
-              <Text style={styles.infoKey}>Source</Text>
-              <Text style={styles.infoValue}>
-                {SOURCE_LABELS[detail.source] || detail.source}
-              </Text>
-            </View>
-            {(() => {
-              // Generated filenames carry the provider id as a prefix, so the
-              // engine that actually painted the image is recoverable from the
-              // name alone. Older imports (IMG_1234.jpg) and any filename
-              // without a known prefix simply omit the row - we never print
-              // "unknown" because the detail screen has no other source of
-              // truth for an older image.
-              const provider = providerFromFilename(detail.filename);
-              const label = provider ? providerLabel(provider) : null;
-              if (!provider || !label) {
-                return null;
-              }
-              return (
-                <View style={styles.infoRow}>
-                  <Text style={styles.infoKey}>Made with</Text>
-                  <Text style={styles.infoValue}>{label}</Text>
-                </View>
-              );
-            })()}
-            <View style={styles.infoRow}>
-              <Text style={styles.infoKey}>Dimensions</Text>
-              <Text style={styles.infoValue}>
-                {detail.width && detail.height ? `${detail.width} x ${detail.height}` : '-'}
-              </Text>
-            </View>
-            <View style={styles.infoRow}>
-              <Text style={styles.infoKey}>Size</Text>
-              <Text style={styles.infoValue}>{formatBytes(detail.size_bytes)}</Text>
-            </View>
-            <View style={styles.infoRow}>
-              <Text style={styles.infoKey}>Added</Text>
-              <Text style={styles.infoValue}>
-                {(detail.created_at || '').replace('T', ' ').slice(0, 16)} UTC
-              </Text>
-            </View>
-            {detail.seed !== undefined && detail.seed !== null && (
-              <View style={styles.seedRow}>
-                <Text style={styles.infoKey}>Seed</Text>
-                <Text style={styles.infoValue} selectable>
-                  {detail.seed}
-                </Text>
-                <Pressable onPress={copySeed} style={styles.copyButton}>
-                  <Text style={styles.copyButtonText}>
-                    {copiedSeed ? 'Copied!' : 'Copy'}
-                  </Text>
-                </Pressable>
-              </View>
-            )}
-            {detail.prompt ? (
-              <View style={styles.promptBlock}>
-                <Text style={styles.infoKey}>Prompt</Text>
-                <Text style={styles.promptText} selectable>
-                  {detail.prompt}
-                </Text>
-              </View>
-            ) : null}
-            {detail.negative_prompt ? (
-              <View style={styles.promptBlock}>
-                <Text style={styles.infoKey}>Avoided</Text>
-                <Text style={[styles.promptText, styles.promptTextMuted]} selectable>
-                  {detail.negative_prompt}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-
+          {/* Actions sit right under the image: the info card below can run
+              to thousands of characters (prompt + Avoided), and nobody should
+              scroll past it to set the wallpaper. Delete stays at the bottom. */}
           {notice !== null && (
             <View
               style={[styles.noticeCard, notice.kind === 'error' && styles.noticeCardError]}
@@ -922,6 +846,85 @@ export default function DetailScreen() {
                 <Text style={styles.gridButtonText}>Generate again</Text>
               </Pressable>
             )}
+          </View>
+
+          <View style={styles.infoCard}>
+            <View style={styles.fileBlock}>
+              <Text style={styles.infoKey}>File</Text>
+              <Text style={styles.fileValue} selectable>
+                {detail.filename}
+              </Text>
+            </View>
+            <View style={styles.infoRow}>
+              <Text style={styles.infoKey}>Source</Text>
+              <Text style={styles.infoValue}>
+                {SOURCE_LABELS[detail.source] || detail.source}
+              </Text>
+            </View>
+            {(() => {
+              // Generated filenames carry the provider id as a prefix, so the
+              // engine that actually painted the image is recoverable from the
+              // name alone. Older imports (IMG_1234.jpg) and any filename
+              // without a known prefix simply omit the row - we never print
+              // "unknown" because the detail screen has no other source of
+              // truth for an older image.
+              const provider = providerFromFilename(detail.filename);
+              const label = provider ? providerLabel(provider) : null;
+              if (!provider || !label) {
+                return null;
+              }
+              return (
+                <View style={styles.infoRow}>
+                  <Text style={styles.infoKey}>Made with</Text>
+                  <Text style={styles.infoValue}>{label}</Text>
+                </View>
+              );
+            })()}
+            <View style={styles.infoRow}>
+              <Text style={styles.infoKey}>Dimensions</Text>
+              <Text style={styles.infoValue}>
+                {detail.width && detail.height ? `${detail.width} x ${detail.height}` : '-'}
+              </Text>
+            </View>
+            <View style={styles.infoRow}>
+              <Text style={styles.infoKey}>Size</Text>
+              <Text style={styles.infoValue}>{formatBytes(detail.size_bytes)}</Text>
+            </View>
+            <View style={styles.infoRow}>
+              <Text style={styles.infoKey}>Added</Text>
+              <Text style={styles.infoValue}>
+                {(detail.created_at || '').replace('T', ' ').slice(0, 16)} UTC
+              </Text>
+            </View>
+            {detail.seed !== undefined && detail.seed !== null && (
+              <View style={styles.seedRow}>
+                <Text style={styles.infoKey}>Seed</Text>
+                <Text style={styles.infoValue} selectable>
+                  {detail.seed}
+                </Text>
+                <Pressable onPress={copySeed} style={styles.copyButton}>
+                  <Text style={styles.copyButtonText}>
+                    {copiedSeed ? 'Copied!' : 'Copy'}
+                  </Text>
+                </Pressable>
+              </View>
+            )}
+            {detail.prompt ? (
+              <View style={styles.promptBlock}>
+                <Text style={styles.infoKey}>Prompt</Text>
+                <Text style={styles.promptText} selectable>
+                  {detail.prompt}
+                </Text>
+              </View>
+            ) : null}
+            {detail.negative_prompt ? (
+              <View style={styles.promptBlock}>
+                <Text style={styles.infoKey}>Avoided</Text>
+                <Text style={[styles.promptText, styles.promptTextMuted]} selectable>
+                  {detail.negative_prompt}
+                </Text>
+              </View>
+            ) : null}
           </View>
 
           {confirming ? (
