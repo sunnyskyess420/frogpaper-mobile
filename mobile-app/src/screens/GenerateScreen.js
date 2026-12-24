@@ -1071,7 +1071,7 @@ export default function GenerateScreen() {
             <WallpaperImage
               filename={result.filename}
               style={styles.resultImage}
-              resizeMode="cover"
+              resizeMode="contain"
             />
             <Text style={styles.resultMeta}>
               {result.filename}  |  {result.width}x{result.height}
@@ -1848,7 +1848,7 @@ const styles = themedStyles(() => ({
     // giant blurry strip - cap the preview so it stays phone-sized everywhere.
     maxWidth: 440,
     alignSelf: 'center',
-    height: 320,
+    height: 400,
     borderRadius: radii.md,
     backgroundColor: colors.cardAlt,
   },
