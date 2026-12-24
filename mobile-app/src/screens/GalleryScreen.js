@@ -1168,8 +1168,8 @@ export default function GalleryScreen() {
             {tipVisible && (
               <View style={styles.tipCard}>
                 <Text style={styles.tipText}>
-                  Tip: tap {'\u22EF'} on a picture (or long-press it) for more options: set,
-                  star, tags, share, delete. The 🏷 badge shows a picture's tags.
+                  Tip: tap {'\u22EF'} on a picture for more options: set, star, tags,
+                  share, delete. The 🏷 badge shows a picture's tags.
                 </Text>
                 <Pressable
                   style={styles.tipButton}

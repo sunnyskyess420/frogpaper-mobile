@@ -566,7 +566,10 @@ async function homeAndSettingsShortcuts() {
       gallerySource.includes('styles.moreBadge') && gallerySource.includes('setSheetItem(item)')
     );
     check('Gallery: the more button is labelled for screen readers', gallerySource.includes('More options for'));
-    check('Gallery: tile tip mentions the more button', gallerySource.includes('or long-press it'));
+    check(
+      'Gallery: tile tip mentions the more button and not long-press',
+      gallerySource.includes('for more options') && !gallerySource.includes('long-press it')
+    );
     check(
       'Gallery: empty states offer a way forward',
       (gallerySource.match(/styles\.emptyButton\b/g) || []).length >= 2
