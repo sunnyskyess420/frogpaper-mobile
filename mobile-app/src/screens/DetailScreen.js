@@ -1124,6 +1124,16 @@ export default function DetailScreen() {
                 <Text style={styles.tagAddText}>Add</Text>
               </Pressable>
             </View>
+            {imageTags.length > 0 && (
+              <Pressable
+                style={styles.tagRemoveAll}
+                onPress={() => setImageTags([])}
+                accessibilityRole="button"
+                accessibilityLabel="Remove all tags from this wallpaper"
+              >
+                <Text style={styles.tagRemoveAllText}>Remove all tags</Text>
+              </Pressable>
+            )}
             <Pressable
               style={styles.tagDone}
               onPress={saveTags}
@@ -1488,6 +1498,16 @@ const styles = themedStyles(() => ({
   tagAddText: {
     color: colors.onAccent,
     fontSize: 14,
+    fontWeight: '700',
+  },
+  tagRemoveAll: {
+    alignSelf: 'flex-start',
+    paddingVertical: 6,
+    paddingHorizontal: 2,
+  },
+  tagRemoveAllText: {
+    color: colors.danger,
+    fontSize: 13,
     fontWeight: '700',
   },
   tagDone: {

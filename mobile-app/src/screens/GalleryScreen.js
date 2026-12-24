@@ -965,6 +965,21 @@ export default function GalleryScreen() {
     }
   }, [tagSheet, tagFilter]);
 
+  // "Remove all": queue every current tag for removal in one tap. The save
+  // path already understands `removed`, so Done commits the wipe.
+  const clearSheetTags = useCallback(() => {
+    setTagSheet((prev) => {
+      if (!prev) {
+        return prev;
+      }
+      let next = prev;
+      for (const tag of [...prev.tags]) {
+        next = sheetRemoveTag(next, tag);
+      }
+      return next;
+    });
+  }, []);
+
   // The tag manager's delete: untag every picture carrying the tag, with a
   // confirm first. If the deleted tag was the active filter, clear it so the
   // grid does not stay empty.
@@ -1269,7 +1284,7 @@ export default function GalleryScreen() {
                     accessibilityRole="button"
                     accessibilityLabel="Manage tags"
                   >
-                    <Text style={styles.tagClearText}>Manage</Text>
+                    <Text style={styles.tagClearText}>Manage tags</Text>
                   </Pressable>
                   <Pressable
                     style={[styles.toolChip, selectMode && styles.toolChipActive]}
@@ -1659,6 +1674,16 @@ export default function GalleryScreen() {
                     </Pressable>
                   ))}
               </View>
+            ) : null}
+            {tagSheet && tagSheet.tags.length > 0 ? (
+              <Pressable
+                style={styles.tagClearAll}
+                onPress={clearSheetTags}
+                accessibilityRole="button"
+                accessibilityLabel="Remove all tags from the selected wallpapers"
+              >
+                <Text style={styles.tagClearAllText}>Remove all tags</Text>
+              </Pressable>
             ) : null}
             <View style={styles.tagSheetActions}>
               <Pressable style={styles.tagSaveButton} onPress={saveTagSheet}>
@@ -2316,6 +2341,16 @@ const styles = themedStyles(() => ({
     color: colors.bg,
     fontSize: 14,
     fontWeight: '800',
+  },
+  tagClearAll: {
+    alignSelf: 'flex-start',
+    paddingVertical: 4,
+    paddingHorizontal: 2,
+  },
+  tagClearAllText: {
+    color: colors.danger,
+    fontSize: 13,
+    fontWeight: '700',
   },
   tagSheetActions: {
     flexDirection: 'row',
