@@ -213,6 +213,10 @@ check("health reports the storage mode", "storage" in (resp.json or {}))
 check("health counts an empty gallery", resp.json.get("images_count") == 0)
 
 check("/api/gallery 401 without a key", client.get("/api/gallery").status_code == 401)
+# CORS preflights carry no credentials - they must pass the key gate or the
+# hosted web app can never reach the API (browsers block on the 401).
+resp = client.options("/api/gallery", headers={"Origin": "https://example.com"})
+check("OPTIONS preflight is not key-gated", resp.status_code != 401, str(resp.status_code))
 resp = client.get("/api/gallery", headers=headers)
 check("/api/gallery 200 with the header", resp.status_code == 200, str(resp.status_code))
 check("gallery shape unchanged",

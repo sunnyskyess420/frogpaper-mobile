@@ -125,7 +125,14 @@ def check_access_key():
     # Only check API routes
     if not request.path.startswith("/api/"):
         return
-    
+
+    # CORS preflights never carry credentials by design - the browser sends
+    # OPTIONS without the X-Access-Key header, so gating it would 401 every
+    # preflight and block the hosted web app entirely. flask_cors answers the
+    # preflight itself; nothing sensitive is exposed by letting it through.
+    if request.method == "OPTIONS":
+        return
+
     # Health check is exempt for connectivity testing
     if request.path == "/api/health":
         return
