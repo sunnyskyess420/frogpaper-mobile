@@ -410,7 +410,12 @@ function candidateBaseUrls() {
   }
   
   if (Platform.OS === 'web') {
-    return [`http://localhost:${PORT}`];
+    // A deployed web build has no localhost backend - it must use the cloud
+    // server like a shipped native app. `expo start --web` dev keeps the
+    // local Flask server as the first candidate, cloud as fallback.
+    return __DEV__
+      ? [`http://localhost:${PORT}`, CLOUD_SERVER_URL]
+      : [CLOUD_SERVER_URL];
   }
   if (Platform.OS === 'android') {
     // LAN first (development), then the emulator, then the real backend. The

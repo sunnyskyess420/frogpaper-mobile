@@ -547,7 +547,11 @@ export default function HomeScreen() {
         ))}
       </View>
 
-      <Text style={styles.footer}>Pull down to re-check the backend connection.</Text>
+      {/* Pull-to-refresh is a touch gesture - meaningless on web, where the
+          backend check re-runs on focus anyway. */}
+      {Platform.OS !== 'web' && (
+        <Text style={styles.footer}>Pull down to re-check the backend connection.</Text>
+      )}
 
       {/* The one-time-per-release update prompt. The buttons persist the
           dismissed version before the modal closes; "Get update" is the
