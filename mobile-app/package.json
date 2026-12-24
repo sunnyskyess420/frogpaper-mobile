@@ -64,7 +64,8 @@
     "check:navigation": "node scripts/check-navigation.js",
     "check:textoverlay": "node scripts/check-textoverlay.js",
     "check:promptquality": "node scripts/check-promptquality.js",
-    "check:christmas": "node scripts/check-christmaspack.js"
+    "check:christmas": "node scripts/check-christmaspack.js",
+    "check:ios": "node scripts/check-ios.js"
   },
   "overrides": {
     "xcode": {

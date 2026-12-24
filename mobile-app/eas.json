@@ -9,6 +9,16 @@
       "android": {
         "buildType": "app-bundle"
       }
+    },
+    "ios-preview": {
+      "ios": {
+        "distribution": "internal"
+      }
+    },
+    "ios-production": {
+      "ios": {
+        "distribution": "store"
+      }
     }
   }
 }

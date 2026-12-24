@@ -211,6 +211,17 @@ Module._load = function (request, parent, isMain) {
   if (Object.prototype.hasOwnProperty.call(mocks, request)) {
     return mocks[request];
   }
+  if (typeof request === 'string' && /(^|\/)deviceMedia$/.test(request)) {
+    // Metro resolves ./deviceMedia to deviceMedia.android.js when Platform.OS
+    // is android; plain Node would pick the iOS default instead, so load the
+    // Android entry explicitly to match the mocked Platform.OS below.
+    return originalLoad.call(
+      this,
+      path.join(ROOT, 'src/services/deviceMedia.android.js'),
+      parent,
+      isMain
+    );
+  }
   if (request.startsWith('expo-') || request.startsWith('react-native-')) {
     // Unknown native modules must not take the render down with them.
     return anything();

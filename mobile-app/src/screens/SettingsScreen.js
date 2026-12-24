@@ -66,6 +66,7 @@ import {
   setSource,
 } from '../services/wallpaperRotation';
 import { readLastChange } from '../services/rotationHistory';
+import { capabilities } from '../services/deviceMedia';
 import { providerLabel } from '../services/providerInfo';
 import { favoriteImageCount } from '../services/imageFavorites';
 import {
@@ -690,8 +691,9 @@ export default function SettingsScreen() {
       : rotationState.source === 'favorites'
         ? 'my favourites'
         : 'random from my gallery';
-  const wallpaperSummary =
-    rotationState.frequency === 'off'
+  const wallpaperSummary = !capabilities.canSetWallpaper
+    ? saveLocationLabel
+    : rotationState.frequency === 'off'
       ? `Off · ${saveLocationLabel}`
       : `${frequencyLabel} · ${sourceLabel} · ${saveLocationLabel}`;
   const frequencyHint =
@@ -1190,6 +1192,10 @@ export default function SettingsScreen() {
         open={openCards.wallpaper}
         onPress={() => toggleCard('wallpaper')}
       >
+        {/* Rotation controls need the OS wallpaper API (Android only). On iOS
+            the card explains how to set a wallpaper by hand instead. */}
+        {capabilities.canSetWallpaper ? (
+          <>
         <Text style={[styles.inputLabel, styles.firstInputLabel]}>Change my wallpaper</Text>
         <View style={styles.buttonRow}>
           <Pressable
@@ -1354,6 +1360,13 @@ export default function SettingsScreen() {
           <Text style={styles.hint}>
             FrogPaper records the most recent automatic wallpaper change here,
             including the engine that made it when one was used.
+          </Text>
+        )}
+          </>
+        ) : (
+          <Text style={styles.hint}>
+            iOS does not let apps change the wallpaper directly. Save a wallpaper you like to
+            Photos, then set it from Photos (Share {'\u2192'} Use as Wallpaper).
           </Text>
         )}
 
@@ -1731,6 +1744,13 @@ export default function SettingsScreen() {
 
             <View style={styles.subBlock}>
               <Text style={styles.rowValue}>App updates</Text>
+              {Platform.OS === 'ios' ? (
+                <Text style={styles.hint}>
+                  Updates arrive through the App Store. Keep automatic updates on there to stay
+                  current.
+                </Text>
+              ) : (
+                <>
               <Text style={styles.hint}>
                 {updateState.checking
                   ? 'Checking...'
@@ -1773,6 +1793,8 @@ export default function SettingsScreen() {
                   <Text style={styles.hint}>{updateInstall.message}</Text>
                 ) : null}
               </View>
+                </>
+              )}
             </View>
 
             <View style={styles.subBlock}>

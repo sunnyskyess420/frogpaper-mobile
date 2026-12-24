@@ -1,13 +1,15 @@
-// Home - landing screen with live backend status and the three main actions.
+// Home - landing screen with live backend status and the main actions.
 // Generate a wallpaper, Browse gallery and New wallpaper now (one-tap random
 // shuffle) sit as action cards here; prompt history lives as a regular entry
-// in Settings, and community chat is a bottom tab of its own.
+// in Settings, and community chat is a bottom tab of its own. On iOS (where
+// apps cannot set the wallpaper) the New wallpaper now card is hidden.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
   Linking,
   Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -31,6 +33,7 @@ import { RELEASES_URL, shouldPromptUpdate } from '../services/updateCheck';
 import { apkInstallSupported, installUpdate } from '../services/apkUpdate';
 import { hasSeenWelcome } from '../services/firstRun';
 import { shuffleWallpaperOnce } from '../services/shuffle';
+import { capabilities } from '../services/deviceMedia';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Storage key for the version string the user dismissed with "Later" or
@@ -168,7 +171,7 @@ export default function HomeScreen() {
   // due and does the work (generate/save/set or random-from-gallery). Guarded
   // so it runs at most once per app launch, however often Home re-checks.
   const runRotationOnce = useCallback(async () => {
-    if (rotationRanRef.current) {
+    if (!capabilities.canSetWallpaper || rotationRanRef.current) {
       return;
     }
     rotationRanRef.current = true;
@@ -269,7 +272,9 @@ export default function HomeScreen() {
             return;
           }
           const dismissed = await AsyncStorage.getItem(UPDATE_DISMISSED_KEY);
-          if (shouldPromptUpdate(state, dismissed)) {
+          // The update check reads GitHub releases, which carry Android APKs.
+          // iOS updates come from the App Store, so the prompt is Android-only.
+          if (Platform.OS === 'android' && shouldPromptUpdate(state, dismissed)) {
             setUpdateModal({
               latest: state.latest,
               url: typeof state.url === 'string' ? state.url : RELEASES_URL,
@@ -383,11 +388,17 @@ export default function HomeScreen() {
             : 'Your saved wallpapers',
       onPress: () => navigation.navigate('Gallery'),
     },
-    {
-      label: 'New wallpaper now',
-      sub: shuffleNotice || 'Set a random wallpaper from your gallery',
-      onPress: shuffleNow,
-    },
+    // One-tap random wallpaper needs the OS wallpaper API, which only Android
+    // exposes - the card is hidden on iOS.
+    ...(capabilities.canSetWallpaper
+      ? [
+          {
+            label: 'New wallpaper now',
+            sub: shuffleNotice || 'Set a random wallpaper from your gallery',
+            onPress: shuffleNow,
+          },
+        ]
+      : []),
   ];
 
   return (

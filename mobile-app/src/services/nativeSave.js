@@ -7,13 +7,19 @@
 //   - expo-file-system uses the new class API (File / Directory / Paths).
 //   - expo-media-library's functional save API lives at
 //     "expo-media-library/legacy" (the top-level one is a deprecated stub).
+import { Platform } from 'react-native';
 import * as MediaLibrary from 'expo-media-library/legacy';
 import { File, Paths } from 'expo-file-system';
 
 export async function ensureMediaPermission() {
-  let status = await MediaLibrary.getPermissionsAsync();
+  // iOS only needs permission to ADD to the photo library
+  // (NSPhotoLibraryAddUsageDescription, set via savePhotosPermission in
+  // app.json) - writeOnly stops iOS asking for full library access.
+  // Android ignores the flag.
+  const writeOnly = Platform.OS === 'ios';
+  let status = await MediaLibrary.getPermissionsAsync(writeOnly);
   if (!status || !status.granted) {
-    status = await MediaLibrary.requestPermissionsAsync();
+    status = await MediaLibrary.requestPermissionsAsync(writeOnly);
   }
   if (!status || !status.granted) {
     const error = new Error(

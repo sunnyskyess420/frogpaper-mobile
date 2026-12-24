@@ -381,6 +381,7 @@ react-test-renderer) to load the app's ESM/JSX modules directly.
 | `npm run check:update` | version compare, APK asset picking, offline / no-releases states, update prompt + install wiring (49) |
 | `npm run check:theme` | every palette: same tokens, same contrast, no raw colours (51) |
 | `npm run check:versions` | app.json / package.json agree; Gradle too when `android/` exists (5) |
+| `npm run check:ios` | iOS readiness: bundle id, build number, EAS iOS profiles, Photos permission, capability gating on Home/Settings/Generate/Detail/Gallery, Android-only guards (27) |
 | `npm run check:navigation` | every screen is registered and reachable (19) |
 | `npm run check:welcome` | first-run flag, replay from Settings (19) |
 | `npm run check:errorlog` | error log cap, describe, clear (29) |
