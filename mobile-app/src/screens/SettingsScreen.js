@@ -1430,6 +1430,9 @@ export default function SettingsScreen() {
               <Text style={styles.aboutKey}>Images on this phone</Text>
               <Text style={styles.aboutValue}>{galleryCount}</Text>
             </View>
+            {/* SD-card import needs Android's folder access (SAF); on iOS
+                there is no folder to grant, so the button would only fail. */}
+            {Platform.OS === 'android' && (
             <View style={styles.buttonRow}>
               <Pressable
                 style={[styles.button, styles.buttonSecondary]}
@@ -1446,6 +1449,7 @@ export default function SettingsScreen() {
                 )}
               </Pressable>
             </View>
+            )}
             {importNotice !== null && (
               <Text
                 style={[

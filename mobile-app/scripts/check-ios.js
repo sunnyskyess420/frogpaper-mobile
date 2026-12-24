@@ -96,6 +96,10 @@ function main() {
   );
   const settings = read('src/screens/SettingsScreen.js');
   check('Settings gates the rotation controls on canSetWallpaper', settings.includes('capabilities.canSetWallpaper ? (') && settings.includes("iOS does not let apps change the wallpaper directly"));
+  check(
+    'Settings hides the SD-card import button off Android',
+    /gallerySource === PHONE && \([\s\S]*?Platform\.OS === 'android'/.test(settings)
+  );
   check('Settings tells iOS users updates come from the App Store', settings.includes("Platform.OS === 'ios'") && settings.includes('through the App Store'));
   const generate = read('src/screens/GenerateScreen.js');
   check('Generate gates Set as wallpaper on capabilities', generate.includes('capabilities.canSetWallpaper'));
