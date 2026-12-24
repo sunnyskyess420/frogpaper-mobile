@@ -892,10 +892,11 @@ export default function DetailScreen() {
           {Platform.OS === 'web' && (
             <View style={styles.noticeCard}>
               <Text style={styles.noticeText}>
-                Browsers can't set the wallpaper directly. Save the image, then set it
-                yourself: on a computer, right-click the file and choose "Set as
-                background"; on iPhone, Share {'\u2192'} Save Image, then open Photos
-                {'\u2192'} Share {'\u2192'} "Use as Wallpaper".
+                Browsers can't set the wallpaper directly. Save the image first, then set
+                it as your wallpaper from your device's own settings - on Windows,
+                right-click the saved file and choose "Set as desktop background"; on
+                iPhone, Share {'\u2192'} Save Image, then open Photos {'\u2192'} Share
+                {'\u2192'} "Use as Wallpaper".
               </Text>
             </View>
           )}
