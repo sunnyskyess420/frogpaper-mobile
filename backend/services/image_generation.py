@@ -903,6 +903,7 @@ def generate_image(
     }
 
     last_error = None
+    last_status = None
     for attempt in range(1, retries + 1):
         try:
             log.info(
@@ -968,17 +969,27 @@ def generate_image(
                     "created_at": datetime.now(timezone.utc).isoformat(),
                 }
 
+            last_status = response.status_code
             last_error = GenerationError(
                 f"Provider returned HTTP {response.status_code} "
                 f"({content_type or 'unknown content type'})."
             )
         except requests.RequestException as exc:
+            last_status = None
             last_error = GenerationError(f"Network error talking to the provider: {exc}")
         except GenerationError as exc:
+            last_status = None
             last_error = exc
 
         if attempt < retries:
             pause = RETRY_BACKOFF_SECONDS * attempt
+            # 402/429 are quota answers, not transient errors: the free tier
+            # refills on a window, so backing off for seconds only burns the
+            # retries. Wait long enough for a window to plausibly reset - the
+            # sleeps still fit inside the app's ~180s generate timeout because
+            # these responses come back immediately.
+            if last_status in (402, 429):
+                pause = max(pause, 20.0 * attempt)
             log.warning("Attempt %d failed (%s); retrying in %.1fs", attempt, last_error, pause)
             time.sleep(pause)
 
