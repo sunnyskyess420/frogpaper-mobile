@@ -887,6 +887,19 @@ export default function DetailScreen() {
             )}
           </View>
 
+          {/* Browsers cannot set the OS wallpaper - there is no API for it.
+              Show the manual two-step instead of leaving a missing button. */}
+          {Platform.OS === 'web' && (
+            <View style={styles.noticeCard}>
+              <Text style={styles.noticeText}>
+                Browsers can't set the wallpaper directly. Save the image, then set it
+                yourself: on a computer, right-click the file and choose "Set as
+                background"; on iPhone, Share {'\u2192'} Save Image, then open Photos
+                {'\u2192'} Share {'\u2192'} "Use as Wallpaper".
+              </Text>
+            </View>
+          )}
+
           <View style={styles.infoCard}>
             <View style={styles.fileBlock}>
               <Text style={styles.infoKey}>File</Text>
