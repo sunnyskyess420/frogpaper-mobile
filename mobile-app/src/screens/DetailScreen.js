@@ -245,6 +245,27 @@ export default function DetailScreen() {
     lastTrans.current = { x: 0, y: 0 };
   }, [scaleAv, transX, transY]);
 
+  // Arrow navigation inside the zoom viewer: reset the zoom/pan first so the
+  // next image always opens fit-to-screen, then flip.
+  const viewerGo = useCallback(
+    (dir) => {
+      scaleAv.stopAnimation();
+      transX.stopAnimation();
+      transY.stopAnimation();
+      scaleAv.setValue(1);
+      transX.setValue(0);
+      transY.setValue(0);
+      lastScale.current = 1;
+      lastTrans.current = { x: 0, y: 0 };
+      if (dir > 0) {
+        goNext();
+      } else {
+        goPrev();
+      }
+    },
+    [scaleAv, transX, transY, goNext, goPrev]
+  );
+
   const pinchBase = useRef({ dist: 0, scale: 1 });
   const panBase = useRef({ x: 0, y: 0 });
   const isPinching = useRef(false);
@@ -775,6 +796,30 @@ export default function DetailScreen() {
               />
             </View>
             {canSwipe && (
+              <>
+                <Pressable
+                  style={[styles.navArrow, styles.navArrowLeft, index === 0 && styles.navArrowDisabled]}
+                  onPress={goPrev}
+                  disabled={index === 0}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel="Previous wallpaper"
+                >
+                  <Text style={styles.navArrowText}>{'\u2039'}</Text>
+                </Pressable>
+                <Pressable
+                  style={[styles.navArrow, styles.navArrowRight, index >= filenames.length - 1 && styles.navArrowDisabled]}
+                  onPress={goNext}
+                  disabled={index >= filenames.length - 1}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel="Next wallpaper"
+                >
+                  <Text style={styles.navArrowText}>{'\u203A'}</Text>
+                </Pressable>
+              </>
+            )}
+            {canSwipe && (
               <View style={styles.positionBadge}>
                 <Text style={styles.positionText}>
                   {index + 1} / {filenames.length}
@@ -810,8 +855,8 @@ export default function DetailScreen() {
           </View>
           <Text style={styles.gestureHint}>
             {Platform.OS === 'web'
-              ? 'Drag to flip  |  Tap ⤢ to zoom'
-              : 'Swipe to flip  |  Pinch with two fingers to zoom'}
+              ? 'Drag or tap the arrows to flip  |  Tap ⤢ to zoom'
+              : 'Swipe or tap the arrows to flip  |  Pinch with two fingers to zoom'}
           </Text>
 
           {/* The result card's "engine fell back to free Pollinations" notice,
@@ -1173,6 +1218,30 @@ export default function DetailScreen() {
           <Pressable style={styles.viewerClose} onPress={closeViewer} hitSlop={8}>
             <Text style={styles.viewerCloseText}>Close</Text>
           </Pressable>
+          {canSwipe && (
+            <>
+              <Pressable
+                style={[styles.navArrow, styles.navArrowLeft, index === 0 && styles.navArrowDisabled]}
+                onPress={() => viewerGo(-1)}
+                disabled={index === 0}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Previous wallpaper"
+              >
+                <Text style={styles.navArrowText}>{'\u2039'}</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.navArrow, styles.navArrowRight, index >= filenames.length - 1 && styles.navArrowDisabled]}
+                onPress={() => viewerGo(1)}
+                disabled={index >= filenames.length - 1}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Next wallpaper"
+              >
+                <Text style={styles.navArrowText}>{'\u203A'}</Text>
+              </Pressable>
+            </>
+          )}
           {Platform.OS === 'web' && (
             <View style={styles.viewerZoomControls}>
               <Pressable
@@ -1239,6 +1308,34 @@ const styles = themedStyles(() => ({
     fontSize: 12,
     textAlign: 'center',
     marginTop: spacing.xs,
+  },
+  // Prev/next arrows flanking the image - the tap-friendly alternative to
+  // swiping, which is easy to miss on web (and on small phone screens).
+  navArrow: {
+    position: 'absolute',
+    top: '50%',
+    marginTop: -18,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  navArrowLeft: {
+    left: spacing.sm,
+  },
+  navArrowRight: {
+    right: spacing.sm,
+  },
+  navArrowDisabled: {
+    opacity: 0.3,
+  },
+  navArrowText: {
+    color: colors.onImage,
+    fontSize: 26,
+    lineHeight: 30,
+    marginTop: -2,
   },
   positionBadge: {
     position: 'absolute',
