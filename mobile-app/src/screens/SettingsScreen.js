@@ -1429,8 +1429,9 @@ export default function SettingsScreen() {
           </>
         ) : (
           <Text style={styles.hint}>
-            iOS does not let apps change the wallpaper directly. Save a wallpaper you like to
-            Photos, then set it from Photos (Share {'\u2192'} Use as Wallpaper).
+            {Platform.OS === 'web'
+              ? 'Browsers cannot set the wallpaper directly. Save a wallpaper you like, then set it from your desktop or phone settings.'
+              : 'iOS does not let apps change the wallpaper directly. Save a wallpaper you like to Photos, then set it from Photos (Share → Use as Wallpaper).'}
           </Text>
         )}
 
