@@ -79,6 +79,7 @@ export default function HomeScreen() {
   // stays up until all four are collected or real wallpapers arrive.
   const [exampleSaved, setExampleSaved] = useState({});
   const [savingExample, setSavingExample] = useState(null);
+  const [savingAll, setSavingAll] = useState(false);
   const [exampleNotice, setExampleNotice] = useState(null);
   // Guards the merged wallpaper rotation so it can only fire once per app
   // launch, no matter how often the backend check re-runs (pull-to-refresh).
@@ -172,8 +173,27 @@ export default function HomeScreen() {
     };
   }, []);
 
-  // Tap-to-save for the bundled examples: writes the image into the local
-  // gallery exactly like a generated wallpaper, then refreshes the count.
+  // Writes one bundled example into the local gallery exactly like a
+  // generated wallpaper. Shared by the per-tap save and "Save all".
+  const persistExample = useCallback(
+    async (example) => {
+      const uri = exampleUrls[example.id] || (await exampleUri(example));
+      if (!uri) {
+        throw new Error('Could not load that example image.');
+      }
+      const saved = await saveLocalImage({
+        localUri: uri,
+        filename: `${example.id}.jpg`,
+        meta: { source: PHONE_SOURCE, prompt: 'FrogPaper example wallpaper' },
+      });
+      if (!saved || !saved.ok) {
+        throw new Error((saved && saved.message) || "Couldn't save that example.");
+      }
+    },
+    [exampleUrls]
+  );
+
+  // Tap-to-save for the bundled examples, then refresh the count.
   const saveExample = useCallback(
     async (example) => {
       if (savingExample !== null || exampleSaved[example.id]) {
@@ -182,18 +202,7 @@ export default function HomeScreen() {
       setSavingExample(example.id);
       setExampleNotice(null);
       try {
-        const uri = exampleUrls[example.id] || (await exampleUri(example));
-        if (!uri) {
-          throw new Error('Could not load that example image.');
-        }
-        const saved = await saveLocalImage({
-          localUri: uri,
-          filename: `${example.id}.jpg`,
-          meta: { source: PHONE_SOURCE, prompt: 'FrogPaper example wallpaper' },
-        });
-        if (!saved || !saved.ok) {
-          throw new Error((saved && saved.message) || "Couldn't save that example.");
-        }
+        await persistExample(example);
         setExampleNotice('Saved to your gallery - find it under Browse gallery.');
         await refreshGallerySub();
       } catch (err) {
@@ -202,8 +211,40 @@ export default function HomeScreen() {
         setSavingExample(null);
       }
     },
-    [savingExample, exampleSaved, exampleUrls, refreshGallerySub]
+    [savingExample, exampleSaved, persistExample, refreshGallerySub]
   );
+
+  // One tap collects the whole set - per-tap saving felt redundant.
+  const saveAllExamples = useCallback(async () => {
+    if (savingAll || savingExample !== null) {
+      return;
+    }
+    setSavingAll(true);
+    setExampleNotice(null);
+    let savedCount = 0;
+    let lastError = null;
+    try {
+      for (const example of EXAMPLES) {
+        if (exampleSaved[example.id]) {
+          continue;
+        }
+        try {
+          await persistExample(example);
+          savedCount += 1;
+        } catch (err) {
+          lastError = (err && err.message) || "Couldn't save that example.";
+        }
+      }
+      setExampleNotice(
+        savedCount > 0
+          ? `Saved ${savedCount} example wallpaper${savedCount === 1 ? '' : 's'} to your gallery.`
+          : lastError || 'Nothing left to save.'
+      );
+      await refreshGallerySub();
+    } finally {
+      setSavingAll(false);
+    }
+  }, [savingAll, savingExample, exampleSaved, persistExample, refreshGallerySub]);
 
   // Runs the queue once per app open, best-effort and quiet like the
   // shuffle-on-open in checkBackend below. Entries the server already refused
@@ -586,6 +627,17 @@ export default function HomeScreen() {
               </Pressable>
             ))}
           </View>
+          <Pressable
+            style={[styles.exampleSaveAll, (savingAll || savingExample !== null) && styles.exampleSaveAllDisabled]}
+            onPress={saveAllExamples}
+            disabled={savingAll || savingExample !== null}
+            accessibilityRole="button"
+            accessibilityLabel="Save all example wallpapers to the gallery"
+          >
+            <Text style={styles.exampleSaveAllText}>
+              {savingAll ? 'Saving...' : `Save all ${EXAMPLES.length} to gallery`}
+            </Text>
+          </Pressable>
           {exampleNotice !== null && (
             <Text style={styles.exampleNotice}>{exampleNotice}</Text>
           )}
@@ -869,6 +921,24 @@ const styles = themedStyles(() => ({
     backgroundColor: 'rgba(0, 0, 0, 0.35)',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  exampleSaveAll: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.control,
+    borderColor: colors.controlBorder,
+    borderWidth: 1,
+    borderRadius: radii.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    marginTop: spacing.sm,
+  },
+  exampleSaveAllDisabled: {
+    opacity: 0.5,
+  },
+  exampleSaveAllText: {
+    color: colors.onControl,
+    fontSize: 13,
+    fontWeight: '700',
   },
   exampleThumbDone: {
     color: colors.text,
