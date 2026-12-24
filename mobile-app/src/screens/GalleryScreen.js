@@ -1007,6 +1007,11 @@ export default function GalleryScreen() {
     const isChecked = selected.has(item.filename);
     const thumb = source === PHONE ? thumbs[item.filename] || null : null;
     const caption = captionMode === 'prompt' && item.prompt ? item.prompt : item.filename;
+    // Tiles take the image's real shape once its dimensions are probed -
+    // square and landscape wallpapers stop being cropped into portrait boxes.
+    const probed = getDimensions(item.filename);
+    const tileRatio =
+      probed && probed.width > 0 && probed.height > 0 ? probed.width / probed.height : 0.7;
     return (
       <Pressable
         style={[styles.cell, selectMode && isChecked && styles.cellSelected]}
@@ -1031,7 +1036,7 @@ export default function GalleryScreen() {
           filename={item.filename}
           localUri={source === PHONE ? item.uri : null}
           overrideUri={thumb}
-          style={styles.thumb}
+          style={[styles.thumb, { aspectRatio: tileRatio }]}
           resizeMode="cover"
           preferCache={source !== PHONE && staleList !== null}
         />
