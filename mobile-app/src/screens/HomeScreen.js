@@ -27,7 +27,7 @@ import {
 import { describeQueueRun, listQueue, processQueue } from '../services/generationQueue';
 import { getGallerySource, PHONE as PHONE_SOURCE } from '../services/gallerySource';
 import { listLocalImages, localImageCount, saveLocalImage } from '../services/localGallery';
-import { EXAMPLES, exampleUri } from '../services/examples';
+import { EXAMPLES, exampleUri, seedExamples } from '../services/examples';
 import { colors, radii, spacing, themedStyles, useTheme } from '../theme';
 import { refreshUpdateIfStale } from '../services/updateState';
 import { RELEASES_URL, shouldPromptUpdate } from '../services/updateCheck';
@@ -177,6 +177,21 @@ export default function HomeScreen() {
       cancelled = true;
     };
   }, []);
+
+  // First launch: seed the bundled examples into the gallery so it is never
+  // empty, then refresh the counts. Runs once per install (the service keeps
+  // a flag), so user-deleted examples stay deleted.
+  useEffect(() => {
+    let cancelled = false;
+    seedExamples().then(async (result) => {
+      if (!cancelled && result && result.seeded) {
+        await refreshGallerySub();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshGallerySub]);
 
   // Writes one bundled example into the local gallery exactly like a
   // generated wallpaper. Shared by the per-tap save and "Save all".
