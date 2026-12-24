@@ -116,7 +116,7 @@ export default function GalleryScreen() {
   // each tile to absurd sizes, so web packs more columns in instead.
   const columns =
     Platform.OS === 'web'
-      ? Math.max(3, Math.min(8, Math.floor((windowWidth - 64) / 200)))
+      ? Math.max(4, Math.min(12, Math.floor((windowWidth - 64) / 110)))
       : 2;
   const [images, setImages] = useState([]);
   const [total, setTotal] = useState(0);
@@ -1193,17 +1193,21 @@ export default function GalleryScreen() {
                         {captionMode === 'name' ? 'Labels: names' : 'Labels: prompts'}
                       </Text>
                     </Pressable>
-                    <Pressable
-                      style={styles.toolChip}
-                      onPress={shuffleNow}
-                      disabled={shuffleBusy}
-                      accessibilityRole="button"
-                      accessibilityLabel="Pick a random wallpaper from the pictures currently shown and set it"
-                    >
-                      <Text style={styles.toolChipText}>
-                        {shuffleBusy ? 'Picking…' : '🎲 Random wallpaper'}
-                      </Text>
-                    </Pressable>
+                    {/* Setting a wallpaper is impossible on web/iOS, so the
+                        shuffle button only appears where it can work. */}
+                    {capabilities.canSetWallpaper && (
+                      <Pressable
+                        style={styles.toolChip}
+                        onPress={shuffleNow}
+                        disabled={shuffleBusy}
+                        accessibilityRole="button"
+                        accessibilityLabel="Pick a random wallpaper from the pictures currently shown and set it"
+                      >
+                        <Text style={styles.toolChipText}>
+                          {shuffleBusy ? 'Picking…' : '🎲 Random wallpaper'}
+                        </Text>
+                      </Pressable>
+                    )}
                     {/* Pull-to-refresh is a touch gesture - on web this chip
                         is the only way to re-pull the gallery list. */}
                     {Platform.OS === 'web' && (
