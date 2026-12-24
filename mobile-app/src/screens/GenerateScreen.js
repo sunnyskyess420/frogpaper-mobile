@@ -579,12 +579,19 @@ export default function GenerateScreen() {
         fromGeneration: true,
         generationNonce: Date.now(),
         fallbackFrom: response.image.provider_fallback_from || null,
+        fallbackReason: response.image.fallback_reason || null,
       });
     } catch (err) {
       if (cancelledRef.current || err.name === 'AbortError' || err.message?.includes('abort')) {
         setError('Generation cancelled.');
       } else {
-        setError(err.message || 'Generation failed. Is the backend running?');
+        // The backend's "cause" detail carries the provider's own
+        // plain-language reason (which engine failed, and why) - show it
+        // under the headline instead of a bare "provider failed".
+        const cause =
+          err.details && typeof err.details.cause === 'string' ? err.details.cause : null;
+        const headline = err.message || 'Generation failed. Is the backend running?';
+        setError(cause ? `${headline}\n${cause}` : headline);
         // Nothing answered, so nothing was generated: offer to keep the
         // request instead of losing what the user just typed.
         if (isOfflineError(err)) {
@@ -1070,7 +1077,10 @@ export default function GenerateScreen() {
               {result.filename}  |  {result.width}x{result.height}
             </Text>
             {result.provider_fallback_from && (
-              <ProviderFallbackNotice providerId={result.provider_fallback_from} />
+              <ProviderFallbackNotice
+                providerId={result.provider_fallback_from}
+                reason={result.fallback_reason}
+              />
             )}
             {saveNotice !== null && (
               <Text

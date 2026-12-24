@@ -1377,8 +1377,8 @@ def _hf_error_for(response, model):
 
     if status == 401 or "invalid api token" in text or "bad token" in text:
         return GenerationError(
-            "Hugging Face rejected the token - check the token inside "
-            "backend/huggingface_token.txt (it should start with 'hf_')."
+            "Hugging Face rejected the token - check the key saved in "
+            "Settings > Your API keys (it should start with 'hf_')."
         )
     if status == 403 or "gated" in text or "agree" in text:
         return GenerationError(

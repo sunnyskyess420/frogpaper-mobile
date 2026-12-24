@@ -96,6 +96,7 @@ export default function DetailScreen() {
   const fromGeneration = route.params?.fromGeneration === true;
   const generatedFilename = fromGeneration ? route.params?.filename || null : null;
   const generatedFallbackFrom = fromGeneration ? route.params?.fallbackFrom || null : null;
+  const generatedFallbackReason = fromGeneration ? route.params?.fallbackReason || null : null;
   // Opened from the phone's own gallery: every detail comes from the local file
   // and its sidecar, and the server is never asked about it.
   const isLocal = route.params?.local === true;
@@ -766,7 +767,10 @@ export default function DetailScreen() {
               same wording, carried over from Generate. Only for the image it
               belongs to - swiping to a neighbour hides it. */}
           {filename === generatedFilename && (
-            <ProviderFallbackNotice providerId={generatedFallbackFrom} />
+            <ProviderFallbackNotice
+              providerId={generatedFallbackFrom}
+              reason={generatedFallbackReason}
+            />
           )}
 
           {/* Actions sit right under the image: the info card below can run

@@ -504,6 +504,11 @@ async function parseResponse(response) {
       `Request failed (HTTP ${response.status})`;
     const error = new Error(message);
     error.status = response.status;
+    // The backend attaches a plain-language "cause" (e.g. which provider
+    // failed and why) - keep it so screens can show the real reason.
+    if (payload && payload.error && payload.error.details) {
+      error.details = payload.error.details;
+    }
     throw error;
   }
   return payload;

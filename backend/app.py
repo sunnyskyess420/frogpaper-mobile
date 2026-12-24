@@ -691,15 +691,21 @@ def generate():
                         "Replicate failed (%s); falling back to Pollinations",
                         rep_exc,
                     )
-                    image = _run_provider(
-                        generate_image,
-                        prompt=prompt,
-                        width=width,
-                        height=height,
-                        seed=seed,
-                        model=fallback.get("model", "flux"),
-                        negative_prompt=negative_prompt or None,
-                    )
+                    try:
+                        image = _run_provider(
+                            generate_image,
+                            prompt=prompt,
+                            width=width,
+                            height=height,
+                            seed=seed,
+                            model=fallback.get("model", "flux"),
+                            negative_prompt=negative_prompt or None,
+                        )
+                    except GenerationError as fb_exc:
+                        raise GenerationError(
+                            f"Replicate failed: {rep_exc}. "
+                            f"The free backup also failed: {fb_exc}"
+                        ) from fb_exc
                     image["provider_fallback_from"] = "replicate"
                     image["fallback_reason"] = str(rep_exc)
             elif provider_id == "gemini":
@@ -725,15 +731,21 @@ def generate():
                     log.warning(
                         "Gemini failed (%s); falling back to Pollinations", gem_exc
                     )
-                    image = _run_provider(
-                        generate_image,
-                        prompt=prompt,
-                        width=width,
-                        height=height,
-                        seed=seed,
-                        model=fallback.get("model", "flux"),
-                        negative_prompt=negative_prompt or None,
-                    )
+                    try:
+                        image = _run_provider(
+                            generate_image,
+                            prompt=prompt,
+                            width=width,
+                            height=height,
+                            seed=seed,
+                            model=fallback.get("model", "flux"),
+                            negative_prompt=negative_prompt or None,
+                        )
+                    except GenerationError as fb_exc:
+                        raise GenerationError(
+                            f"Gemini failed: {gem_exc}. "
+                            f"The free backup also failed: {fb_exc}"
+                        ) from fb_exc
                     image["provider_fallback_from"] = "gemini"
                     image["fallback_reason"] = str(gem_exc)
             elif provider_id == "huggingface":
@@ -759,15 +771,21 @@ def generate():
                         "Hugging Face failed (%s); falling back to Pollinations",
                         hf_exc,
                     )
-                    image = _run_provider(
-                        generate_image,
-                        prompt=prompt,
-                        width=width,
-                        height=height,
-                        seed=seed,
-                        model=fallback.get("model", "flux"),
-                        negative_prompt=negative_prompt or None,
-                    )
+                    try:
+                        image = _run_provider(
+                            generate_image,
+                            prompt=prompt,
+                            width=width,
+                            height=height,
+                            seed=seed,
+                            model=fallback.get("model", "flux"),
+                            negative_prompt=negative_prompt or None,
+                        )
+                    except GenerationError as fb_exc:
+                        raise GenerationError(
+                            f"Hugging Face failed: {hf_exc}. "
+                            f"The free backup also failed: {fb_exc}"
+                        ) from fb_exc
                     image["provider_fallback_from"] = "huggingface"
                     image["fallback_reason"] = str(hf_exc)
             else:
