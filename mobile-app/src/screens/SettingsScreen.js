@@ -786,6 +786,7 @@ export default function SettingsScreen() {
     connection: true,
     appearance: false,
     wallpaper: false,
+    backup: false,
     offline: false,
     keys: false,
     help: false,
@@ -1495,55 +1496,6 @@ export default function SettingsScreen() {
               <Text style={styles.aboutKey}>Images on this phone</Text>
               <Text style={styles.aboutValue}>{galleryCount}</Text>
             </View>
-            <View style={styles.aboutRow}>
-              <Text style={styles.aboutKey}>Last gallery backup</Text>
-              <Text style={styles.aboutValue}>{lastBackupLabel}</Text>
-            </View>
-            <View style={styles.buttonRow}>
-              <Pressable
-                style={[styles.button, styles.buttonSecondary]}
-                onPress={backUpGallery}
-                disabled={backupBusy}
-              >
-                {backupBusy ? (
-                  <View style={styles.busyRow}>
-                    <ActivityIndicator color={colors.text} />
-                    <Text style={styles.buttonSecondaryText}>Backing up…</Text>
-                  </View>
-                ) : (
-                  <Text style={styles.buttonSecondaryText}>Back up gallery</Text>
-                )}
-              </Pressable>
-              <Pressable
-                style={[styles.button, styles.buttonSecondary]}
-                onPress={restoreGalleryBackup}
-                disabled={restoreBusy}
-              >
-                {restoreBusy ? (
-                  <View style={styles.busyRow}>
-                    <ActivityIndicator color={colors.text} />
-                    <Text style={styles.buttonSecondaryText}>Restoring…</Text>
-                  </View>
-                ) : (
-                  <Text style={styles.buttonSecondaryText}>Restore from backup</Text>
-                )}
-              </Pressable>
-            </View>
-            {backupNotice !== null && (
-              <Text
-                style={[
-                  styles.shuffleNotice,
-                  backupNotice.kind === 'error' ? styles.shuffleNoticeError : null,
-                ]}
-              >
-                {backupNotice.text}
-              </Text>
-            )}
-            <Text style={styles.hint}>
-              The gallery lives only on this device. Back up saves one file with every
-              wallpaper - keep it somewhere safe (Downloads, Files, Drive). Restore puts
-              a backup file's images back into the gallery.
-            </Text>
             {/* SD-card import needs Android's folder access (SAF); on iOS
                 there is no folder to grant, so the button would only fail. */}
             {Platform.OS === 'android' && (
@@ -1577,6 +1529,60 @@ export default function SettingsScreen() {
           </>
         )}
 
+      </SettingsCard>
+
+      <SettingsCard
+        title="Gallery backup"
+        summary={`Last backup: ${lastBackupLabel}`}
+        open={openCards.backup}
+        onPress={() => toggleCard('backup')}
+      >
+        <Text style={styles.hint}>
+          Your gallery lives only on this device - clear the browser or lose the phone
+          and the pictures are gone. Back up saves one file with every wallpaper;
+          keep it somewhere safe (Downloads, Files, Drive). Restore puts a backup
+          file's images back into the gallery.
+        </Text>
+        <View style={styles.buttonRow}>
+          <Pressable
+            style={[styles.button, styles.buttonSecondary]}
+            onPress={backUpGallery}
+            disabled={backupBusy}
+          >
+            {backupBusy ? (
+              <View style={styles.busyRow}>
+                <ActivityIndicator color={colors.text} />
+                <Text style={styles.buttonSecondaryText}>Backing up…</Text>
+              </View>
+            ) : (
+              <Text style={styles.buttonSecondaryText}>Back up gallery</Text>
+            )}
+          </Pressable>
+          <Pressable
+            style={[styles.button, styles.buttonSecondary]}
+            onPress={restoreGalleryBackup}
+            disabled={restoreBusy}
+          >
+            {restoreBusy ? (
+              <View style={styles.busyRow}>
+                <ActivityIndicator color={colors.text} />
+                <Text style={styles.buttonSecondaryText}>Restoring…</Text>
+              </View>
+            ) : (
+              <Text style={styles.buttonSecondaryText}>Restore from backup</Text>
+            )}
+          </Pressable>
+        </View>
+        {backupNotice !== null && (
+          <Text
+            style={[
+              styles.shuffleNotice,
+              backupNotice.kind === 'error' ? styles.shuffleNoticeError : null,
+            ]}
+          >
+            {backupNotice.text}
+          </Text>
+        )}
       </SettingsCard>
 
       <SettingsCard
