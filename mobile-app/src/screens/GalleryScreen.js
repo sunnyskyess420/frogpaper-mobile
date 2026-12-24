@@ -1361,7 +1361,13 @@ export default function GalleryScreen() {
                   {filtersActive
                     ? `${visible.length} of ${total} shown`
                     : `${total} wallpaper${total === 1 ? '' : 's'}`}{' '}
-                  {phoneMode ? 'on this phone' : staleList !== null ? 'saved on this phone' : 'on the server'}
+                  {phoneMode
+                    ? Platform.OS === 'web'
+                      ? 'in this browser'
+                      : 'on this phone'
+                    : staleList !== null
+                      ? 'saved on this phone'
+                      : 'on the server'}
                 </Text>
               )}
               <Pressable

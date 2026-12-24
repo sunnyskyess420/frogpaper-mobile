@@ -1483,17 +1483,23 @@ export default function SettingsScreen() {
 
         <Text style={styles.inputLabel}>Where your gallery lives</Text>
         <View style={styles.aboutRow}>
-          <Text style={styles.aboutKey}>This phone</Text>
+          <Text style={styles.aboutKey}>
+            {Platform.OS === 'web' ? 'This browser' : 'This phone'}
+          </Text>
           <Text style={styles.aboutValue}>{galleryCount}</Text>
         </View>
         <Text style={styles.hint}>
-          Your wallpapers are kept on this phone only - nothing is uploaded to a server.
+          {Platform.OS === 'web'
+            ? 'Your wallpapers are kept in this browser only - nothing is uploaded to a server.'
+            : 'Your wallpapers are kept on this phone only - nothing is uploaded to a server.'}
         </Text>
 
         {gallerySource === PHONE && (
           <>
             <View style={styles.aboutRow}>
-              <Text style={styles.aboutKey}>Images on this phone</Text>
+              <Text style={styles.aboutKey}>
+                {Platform.OS === 'web' ? 'Images in this browser' : 'Images on this phone'}
+              </Text>
               <Text style={styles.aboutValue}>{galleryCount}</Text>
             </View>
             {/* SD-card import needs Android's folder access (SAF); on iOS
@@ -1592,7 +1598,9 @@ export default function SettingsScreen() {
         onPress={() => toggleCard('offline')}
       >
         <View style={styles.aboutRow}>
-          <Text style={styles.aboutKey}>Saved on this phone</Text>
+          <Text style={styles.aboutKey}>
+            {Platform.OS === 'web' ? 'Saved in this browser' : 'Saved on this phone'}
+          </Text>
           <Text style={styles.aboutValue}>
             {offlineState.stats.count} file{offlineState.stats.count === 1 ? '' : 's'} |{' '}
             {formatMegabytes(offlineState.stats.bytes)}
@@ -1603,7 +1611,9 @@ export default function SettingsScreen() {
           <Text style={styles.aboutValue}>{offlineState.queue}</Text>
         </View>
         <View style={styles.aboutRow}>
-          <Text style={styles.aboutKey}>Wallpapers on this phone</Text>
+          <Text style={styles.aboutKey}>
+            {Platform.OS === 'web' ? 'Wallpapers in this browser' : 'Wallpapers on this phone'}
+          </Text>
           <Text style={styles.aboutValue}>
             {offlineState.gallery.count} file{offlineState.gallery.count === 1 ? '' : 's'} |{' '}
             {formatMegabytes(offlineState.gallery.bytes)}
@@ -1650,7 +1660,7 @@ export default function SettingsScreen() {
         onPress={() => toggleCard('keys')}
       >
         <Text style={styles.hint}>
-          These are your own keys, and they stay on this phone. FrogPaper works fine
+          These are your own keys, and they stay on this device. FrogPaper works fine
           without them - this is only if you want sharper results - and the app never
           uses anyone else's keys.
         </Text>

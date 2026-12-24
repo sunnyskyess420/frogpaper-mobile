@@ -124,7 +124,8 @@ export default function HomeScreen() {
         return;
       }
       const count = await localImageCount();
-      setPhoneGallerySub(count === 1 ? '1 wallpaper on this phone' : `${count} wallpapers on this phone`);
+      const where = Platform.OS === 'web' ? 'in this browser' : 'on this phone';
+      setPhoneGallerySub(count === 1 ? `1 wallpaper ${where}` : `${count} wallpapers ${where}`);
     } catch (error) {
       setPhoneGallerySub('Your saved wallpapers');
     }
@@ -420,7 +421,9 @@ export default function HomeScreen() {
           resizeMode="contain"
         />
         <Text style={styles.heroTitle}>FrogPaper</Text>
-        <Text style={styles.heroTagline}>AI wallpaper studio for your phone</Text>
+        <Text style={styles.heroTagline}>
+          {Platform.OS === 'web' ? 'AI wallpaper studio' : 'AI wallpaper studio for your phone'}
+        </Text>
       </View>
 
       <View style={[styles.statusCard, !online && styles.statusCardOffline]}>
@@ -465,7 +468,7 @@ export default function HomeScreen() {
             {queueCount} waiting to generate
           </Text>
           <Text style={styles.queueSubText}>
-            Saved on this phone from an offline session. They run while the app is open -
+            Saved on this device from an offline session. They run while the app is open -
             tap "Run queued" on the Generate screen to retry now.
           </Text>
         </View>
