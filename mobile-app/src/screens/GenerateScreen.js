@@ -1844,6 +1844,10 @@ const styles = themedStyles(() => ({
   },
   resultImage: {
     width: '100%',
+    // A phone-shaped wallpaper stretched across a desktop window becomes a
+    // giant blurry strip - cap the preview so it stays phone-sized everywhere.
+    maxWidth: 440,
+    alignSelf: 'center',
     height: 320,
     borderRadius: radii.md,
     backgroundColor: colors.cardAlt,
