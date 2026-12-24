@@ -1070,8 +1070,18 @@ export default function GenerateScreen() {
           <View style={styles.resultCard}>
             <WallpaperImage
               filename={result.filename}
-              style={styles.resultImage}
-              resizeMode="contain"
+              style={[
+                styles.resultImage,
+                // Match the box to the wallpaper's own shape so cover shows
+                // the whole image - no crop, no letterbox bars.
+                {
+                  aspectRatio:
+                    result.width && result.height
+                      ? result.width / result.height
+                      : 1080 / 1920,
+                },
+              ]}
+              resizeMode="cover"
             />
             <Text style={styles.resultMeta}>
               {result.filename}  |  {result.width}x{result.height}
@@ -1846,9 +1856,9 @@ const styles = themedStyles(() => ({
     width: '100%',
     // A phone-shaped wallpaper stretched across a desktop window becomes a
     // giant blurry strip - cap the preview so it stays phone-sized everywhere.
+    // Height comes from aspectRatio (set per-result), not a fixed pixel value.
     maxWidth: 440,
     alignSelf: 'center',
-    height: 400,
     borderRadius: radii.md,
     backgroundColor: colors.cardAlt,
   },
