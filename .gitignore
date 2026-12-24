@@ -42,3 +42,10 @@ docs/WHERE_WE_STAND_*.md
 # Release binaries - build artifacts belong on GitHub Releases, not in git
 *.apk
 *.aab
+
+# stray local artifacts
+preview.png
+preview.html
+preview-shot.js
+downloads.html
+/mobile-app/dist-test/
