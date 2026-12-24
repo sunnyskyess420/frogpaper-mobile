@@ -2,8 +2,8 @@
 """Hand-off window: generated images must not pile up on the server.
 
 The owner's rule is that images live on the user's phone. The server has to hold a
-picture for a moment to hand it over, so it keeps each one for a bounded window
-(default 60 minutes) and sweeps the rest.
+picture for a bounded window (default 7 days - the web build can recover a
+wiped browser from the server copy) and sweeps the rest.
 
 This exercises the real sweeper against the configured image store, using uniquely
 named files it cleans up afterwards. No network, no provider calls.
@@ -50,7 +50,7 @@ def write_fake(path, age_seconds):
 def main():
     print("[1] configuration")
     check("a hand-off window is configured", isinstance(app.HANDOFF_TTL_MINUTES, int), str(app.HANDOFF_TTL_MINUTES))
-    check("the window is a sensible length", 0 <= app.HANDOFF_TTL_MINUTES <= 24 * 60, str(app.HANDOFF_TTL_MINUTES))
+    check("the window is a sensible length", 0 <= app.HANDOFF_TTL_MINUTES <= 31 * 24 * 60, str(app.HANDOFF_TTL_MINUTES))
     check("the sweeper is callable", callable(app.sweep_handoff_images))
 
     print("[2] sweeping")
@@ -60,7 +60,7 @@ def main():
 
     old = directory / "handoff_test_old.png"
     fresh = directory / "handoff_test_fresh.png"
-    write_fake(old, 60 * 60 * 3)  # three hours old
+    write_fake(old, (app.HANDOFF_TTL_MINUTES + 60) * 60)  # one hour past the window
     write_fake(fresh, 5)  # five seconds old
 
     check("an empty sweep returns a number", isinstance(app.sweep_handoff_images(), int))
@@ -75,7 +75,7 @@ def main():
     print("[3] the window is respected, not just age")
     # A file older than a minute but newer than the window must survive.
     middle = directory / "handoff_test_middle.png"
-    write_fake(middle, 60)
+    write_fake(middle, min(60, max(1, app.HANDOFF_TTL_MINUTES * 30)))
     app.sweep_handoff_images()
     check("an image inside the window survives", middle.exists())
 

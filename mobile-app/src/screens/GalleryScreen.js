@@ -186,6 +186,7 @@ export default function GalleryScreen() {
   // small menu that holds Upload image.
   const [sortFilterOpen, setSortFilterOpen] = useState(false);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
+  const [restoring, setRestoring] = useState(false);
   // useFocusEffect below must know whether the grid already has images without
   // re-subscribing on every render (which would make it reload in a loop).
   const imageCountRef = useRef(0);
@@ -342,6 +343,63 @@ export default function GalleryScreen() {
     setRefreshing(true);
     setImportNotice(null);
     load(false);
+  }, [load]);
+
+  // Web-only recovery: pull every server-side copy this install owns back
+  // into the browser gallery. This is what makes a cleared browser survivable
+  // - the server keeps images for a window (FROGPAPER_HANDOFF_TTL_MINUTES)
+  // and a recovery key in Settings keeps the device id stable across wipes.
+  const restoreFromServer = useCallback(async () => {
+    setRestoring(true);
+    setNotice(null);
+    try {
+      const result = await api.gallery(500);
+      const entries = result.images || [];
+      let saved = 0;
+      let failed = 0;
+      for (const entry of entries) {
+        const filename = entry && entry.filename;
+        if (!filename) {
+          continue;
+        }
+        const res = await saveLocalImage({
+          remoteUrl: api.imageUrl(filename),
+          filename,
+          meta: {
+            source: 'phone',
+            prompt: typeof entry.prompt === 'string' ? entry.prompt : undefined,
+            negativePrompt:
+              typeof entry.negative_prompt === 'string' ? entry.negative_prompt : undefined,
+            provider: typeof entry.provider === 'string' ? entry.provider : undefined,
+            width: Number.isFinite(entry.width) ? entry.width : undefined,
+            height: Number.isFinite(entry.height) ? entry.height : undefined,
+          },
+        });
+        if (res && res.ok) {
+          saved += 1;
+        } else {
+          failed += 1;
+        }
+      }
+      if (entries.length === 0) {
+        setNotice({ kind: 'ok', text: 'The server has no saved copies for this install.' });
+      } else {
+        setNotice({
+          kind: failed === 0 ? 'ok' : 'error',
+          text:
+            `Restored ${saved} image${saved === 1 ? '' : 's'} from the server` +
+            (failed ? ` (${failed} could not be fetched).` : '.'),
+        });
+      }
+      await load(false);
+    } catch (err) {
+      setNotice({
+        kind: 'error',
+        text: (err && err.message) || 'Could not reach the server.',
+      });
+    } finally {
+      setRestoring(false);
+    }
   }, [load]);
 
   const sourceUri = useCallback(
@@ -1220,6 +1278,21 @@ export default function GalleryScreen() {
                       >
                         <Text style={styles.toolChipText}>
                           {refreshing ? 'Refreshing…' : '↻ Refresh'}
+                        </Text>
+                      </Pressable>
+                    )}
+                    {/* Recovery path for a wiped browser: re-download every
+                        server copy this install owns into the local gallery. */}
+                    {Platform.OS === 'web' && phoneMode && (
+                      <Pressable
+                        style={styles.toolChip}
+                        onPress={restoreFromServer}
+                        disabled={restoring}
+                        accessibilityRole="button"
+                        accessibilityLabel="Restore images the server still holds for this install"
+                      >
+                        <Text style={styles.toolChipText}>
+                          {restoring ? 'Restoring…' : '⇩ Restore from server'}
                         </Text>
                       </Pressable>
                     )}

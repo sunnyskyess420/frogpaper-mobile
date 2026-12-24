@@ -387,14 +387,18 @@ def _rate_limit_device_id():
 # disk for the seconds it takes the app to collect it (and again when the owner taps
 # "Set as wallpaper"), so each one is kept for a bounded window and then swept.
 # Override with FROGPAPER_HANDOFF_TTL_MINUTES (0 = delete on the next sweep).
+# Default is 7 days rather than 1 hour: the web build has no durable local
+# store, so the server copy is the only way a wiped browser can recover its
+# gallery (the app's "restore from server" flow). Deploys still wipe the
+# disk - this is a window, not permanent storage.
 def _handoff_ttl_minutes() -> int:
     """How long a generated image may sit on the server, in minutes."""
     raw = os.environ.get("FROGPAPER_HANDOFF_TTL_MINUTES", "").strip()
     try:
         value = int(raw)
     except (TypeError, ValueError):
-        return 60
-    return value if value >= 0 else 60
+        return 10080
+    return value if value >= 0 else 10080
 
 
 def _handoff_stamp(value):

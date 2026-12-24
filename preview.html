@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FrogPaper usability pass - results</title>
+<style>
+  :root {
+    --bg: #140D1C; --card: #1D1329; --card-alt: #171025; --border: #4A3060;
+    --text: #F3E9D9; --muted: #B09CC6; --accent: #FF8C1A; --accent-dim: #D97218;
+    --control: #2A1D38; --control-border: #5F4278; --on-control: #F3E9D9; --danger: #7F1D1D;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 30px 30px 36px; background: #0b0710; font-family: 'Segoe UI', system-ui, sans-serif; color: #efe6f7; width: 1900px; }
+  h1 { font-size: 22px; margin: 0 0 4px; font-weight: 800; }
+  .sub { color: #9d86b5; font-size: 13px; margin-bottom: 22px; }
+  .row { display: flex; gap: 22px; align-items: flex-start; }
+  .col { display: flex; flex-direction: column; gap: 10px; }
+  .caption { font-size: 13px; font-weight: 700; color: #d9c6ec; padding-left: 4px; }
+  .caption span { color: #8f7aa6; font-weight: 500; }
+  .phone { width: 342px; height: 700px; background: var(--bg); border-radius: 28px; border: 6px solid #22162f; box-shadow: 0 14px 40px rgba(0,0,0,.5); overflow: hidden; display: flex; flex-direction: column; flex-shrink: 0; }
+  .topbar { background: var(--card); border-bottom: 1px solid var(--border); padding: 13px 16px 11px; font-weight: 800; font-size: 16px; color: var(--text); display: flex; align-items: center; gap: 8px; }
+  .topbar .back { color: var(--accent); font-weight: 800; }
+  .body { flex: 1; overflow: hidden; padding: 12px 14px; }
+  .hero { text-align: center; margin: 4px 0 14px; }
+  .hero img { width: 52px; height: 82px; object-fit: contain; }
+  .hero h2 { margin: 4px 0 0; font-size: 23px; font-weight: 800; color: var(--text); }
+  .hero p { margin: 0; font-size: 11px; color: var(--muted); }
+  .status { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--accent-dim); border-radius: 12px; padding: 10px 12px; margin-bottom: 14px; }
+  .status.hl { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(255,140,26,.4), 0 0 20px rgba(255,140,26,.15); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+  .status strong { display: block; font-size: 14px; color: var(--text); }
+  .status small { display: block; font-size: 11px; color: var(--muted); margin-top: 1px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 11px 13px; margin-bottom: 9px; }
+  .card .label { font-size: 15px; font-weight: 700; color: var(--text); }
+  .card .sub2 { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .footer { text-align: center; font-size: 10px; color: var(--muted); margin-top: 12px; }
+  .tabs { height: 52px; background: var(--card); border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-around; }
+  .tab { display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: 9px; color: var(--muted); font-weight: 600; }
+  .tab .glyph { font-size: 15px; line-height: 17px; filter: grayscale(1) opacity(.75); }
+  .tab.active { color: var(--accent); } .tab.active .glyph { filter: none; }
+  .seclabel { font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin: 2px 0 6px; }
+  .input { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 9px 11px; font-size: 13px; color: var(--text); min-height: 56px; }
+  .char { text-align: right; font-size: 9.5px; color: var(--muted); margin: 2px 2px 6px; }
+  .rowbtn { display: flex; align-items: center; justify-content: space-between; background: var(--control); border: 1px solid var(--control-border); border-radius: 12px; padding: 9px 12px; margin-top: 6px; }
+  .rowbtn .rt { font-size: 12.5px; font-weight: 700; color: var(--on-control); }
+  .rowbtn .rs { font-size: 10.5px; color: var(--muted); margin-top: 1px; }
+  .rowbtn .chev { color: var(--accent); font-size: 11px; font-weight: 700; }
+  .rowbtn.hl { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(255,140,26,.4); }
+  .pills { display: flex; gap: 6px; margin: 6px 0 8px; }
+  .pill { border: 1px solid var(--accent); border-radius: 999px; padding: 4px 10px; font-size: 11px; color: #ffd9b0; background: var(--card-alt); }
+  .result { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 11px; margin-top: 8px; }
+  .thumb { height: 96px; border-radius: 10px; background: radial-gradient(circle at 50% 45%, #3a2750, #1a1026 70%); display: flex; align-items: center; justify-content: center; }
+  .thumb img { height: 76px; }
+  .meta { font-size: 9.5px; color: var(--muted); margin: 6px 0 4px; }
+  .fillbtn { background: var(--accent); border-radius: 12px; padding: 11px; text-align: center; font-size: 14px; font-weight: 800; color: var(--bg); }
+  .fillbtn.hl { box-shadow: 0 0 0 2px rgba(255,140,26,.45), 0 0 20px rgba(255,140,26,.2); }
+  .grid2 { display: flex; gap: 7px; margin-top: 7px; }
+  .secbtn { flex: 1; background: var(--control); border: 1px solid var(--control-border); border-radius: 12px; padding: 10px 4px; text-align: center; font-size: 12.5px; font-weight: 700; color: var(--on-control); }
+  .link { text-align: center; font-size: 12px; font-weight: 700; color: var(--accent); padding: 8px 0 2px; }
+  .actionbar { background: var(--bg); border-top: 1px solid var(--border); padding: 8px 14px 6px; }
+  .genbtn { background: var(--accent); border-radius: 12px; padding: 13px; text-align: center; font-size: 15px; font-weight: 800; color: var(--bg); }
+  .tip { background: var(--card); border: 1px solid var(--accent-dim); border-radius: 10px; padding: 7px 10px; font-size: 10.5px; color: var(--text); display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .tip .got { background: var(--control); border: 1px solid var(--control-border); border-radius: 8px; padding: 3px 8px; font-size: 10px; color: var(--on-control); white-space: nowrap; }
+  .search { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 11.5px; color: var(--muted); margin-bottom: 7px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 7px; }
+  .chip { border: 1px solid var(--border); border-radius: 999px; padding: 3px 9px; font-size: 10px; color: var(--on-control); background: var(--card-alt); }
+  .chip.on { border-color: var(--accent); background: var(--accent-dim); color: #fff; }
+  .count { font-size: 10.5px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); margin: 6px 0 7px; }
+  .gallerygrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tile { background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; position: relative; }
+  .tile .pic { height: 104px; background: linear-gradient(135deg, #2c1b40, #3d2a5a 55%, #23152f); display: flex; align-items: center; justify-content: center; }
+  .tile .pic img { height: 70px; opacity: .9; }
+  .tile .tcap { font-size: 9.5px; color: var(--muted); padding: 5px 7px; }
+  .badge { position: absolute; top: 5px; background: rgba(0,0,0,.55); border-radius: 999px; padding: 1px 7px; color: #fff; font-size: 13px; line-height: 17px; }
+  .badge.more { left: 5px; }
+  .badge.star { right: 5px; }
+  .badge.hl { outline: 2px solid var(--accent); }
+  .detailimg { height: 190px; border-radius: 12px; background: radial-gradient(circle at 50% 45%, #3a2750, #1a1026 70%); display: flex; align-items: center; justify-content: center; margin-bottom: 8px; }
+  .detailimg img { height: 150px; }
+  .prompttext { font-size: 11px; color: var(--text); background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; }
+  .targetlabel { font-size: 11px; color: var(--muted); margin: 2px 0 5px; }
+  .chips3 { display: flex; gap: 6px; margin-bottom: 7px; }
+  .chips3 .chip { flex: 1; text-align: center; padding: 7px 2px; border-radius: 8px; background: var(--card); font-size: 11px; }
+  .chips3 .chip.on { border-color: var(--accent); background: var(--accent-dim); }
+  .deletebtn { background: var(--danger); border-radius: 12px; padding: 11px; text-align: center; font-size: 13px; font-weight: 700; color: #fee2e2; margin-top: 14px; }
+  .hcard { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 11px 12px; margin-bottom: 9px; }
+  .hcard .ptext { font-size: 11.5px; color: var(--text); line-height: 1.4; }
+  .hcard .avoid { font-size: 10px; color: var(--muted); margin-top: 3px; }
+  .hrow { display: flex; gap: 7px; margin-top: 9px; }
+  .hrow .edit { flex: 1; background: var(--accent); border-radius: 8px; padding: 8px; text-align: center; font-size: 12.5px; font-weight: 800; color: var(--bg); }
+  .hrow .again { flex: 1; background: var(--control); border: 1px solid var(--control-border); border-radius: 8px; padding: 8px; text-align: center; font-size: 12.5px; font-weight: 700; color: var(--on-control); }
+  .hrow.hl .edit { box-shadow: 0 0 0 2px rgba(255,140,26,.45); }
+  .hrow.hl .again { box-shadow: 0 0 0 1px var(--accent); }
+  .callout { width: 342px; background: #231431; border: 1px solid var(--accent); border-radius: 12px; padding: 10px 12px; font-size: 11.5px; line-height: 1.5; color: #f3e2ff; }
+  .callout b { color: var(--accent); }
+  .note { margin-top: 22px; max-width: 1800px; color: #a791bd; font-size: 12.5px; line-height: 1.6; }
+  .note b { color: #e4d6f2; }
+  .done { color: #7ee0a8; font-weight: 700; }
+</style>
+</head>
+<body>
+  <h1>FrogPaper Mobile — usability pass results</h1>
+  <div class="sub">Working tree after Phase 1–4 · Halloween theme (default) · mockup from the real code, not a phone screenshot · checks: 28/28 suites green</div>
+
+  <div class="row">
+    <!-- HOME -->
+    <div class="col">
+      <div class="caption">Home <span>· plain status card</span></div>
+      <div class="phone">
+        <div class="topbar">FrogPaper</div>
+        <div class="body">
+          <div class="hero"><img src="mobile-app/assets/mascot.png" alt=""><h2>FrogPaper</h2><p>AI wallpaper studio for your phone</p></div>
+          <div class="status hl"><div class="dot"></div><div><strong>Server is awake</strong><small>12 wallpapers ready to browse.</small></div></div>
+          <div class="card"><div class="label">Generate a wallpaper</div><div class="sub2">Turn a text prompt into art</div></div>
+          <div class="card"><div class="label">Browse gallery</div><div class="sub2">12 wallpapers on this phone</div></div>
+          <div class="card"><div class="label">New wallpaper now</div><div class="sub2">Set a random wallpaper from your gallery</div></div>
+          <div class="footer">Pull down to re-check the backend connection.</div>
+        </div>
+        <div class="tabs">
+          <div class="tab active"><span class="glyph">⌂</span>Home</div>
+          <div class="tab"><span class="glyph">🎨</span>Generate</div>
+          <div class="tab"><span class="glyph">🖼️</span>Gallery</div>
+          <div class="tab"><span class="glyph">💬</span>Chat</div>
+          <div class="tab"><span class="glyph">⚙️</span>Settings</div>
+        </div>
+      </div>
+      <div class="callout"><b>U1 · Home</b><br>No more URL / version line. Online: “Server is awake”. Offline: “Server is napping”, a plain sentence, and a <b>Try again</b> button in the card. Server URL, version and count moved to Settings → About &amp; diagnostics.</div>
+    </div>
+
+    <!-- GENERATE -->
+    <div class="col">
+      <div class="caption">Generate <span>· folded engine, clear next step</span></div>
+      <div class="phone">
+        <div class="topbar">Generate</div>
+        <div class="body">
+          <div class="seclabel">Describe your wallpaper</div>
+          <div class="input">a serene frog pond at dusk, pastel colors</div>
+          <div class="char">44/600</div>
+          <div class="rowbtn"><span class="rt">🧩 Build a prompt from options</span><span class="chev">▸</span></div>
+          <div class="rowbtn"><span class="rt">🗂 Sessions</span><span class="chev">▸</span></div>
+          <div class="pills"><span class="pill">🎲 Surprise me</span><span class="pill">☆ Save prompt</span></div>
+          <div class="rowbtn hl"><div><div class="rt">AI Engine</div><div class="rs">Pollinations (free)</div></div><span class="chev">▸</span></div>
+          <div class="rowbtn"><div><div class="rt">More options</div><div class="rs">Phone · avoid set</div></div><span class="chev">▸</span></div>
+          <div class="result">
+            <div class="thumb"><img src="mobile-app/assets/mascot.png" alt=""></div>
+            <div class="meta">frogpaper_20261222_01.png  |  1080x1920</div>
+            <div class="fillbtn hl">Set as wallpaper</div>
+            <div class="grid2"><div class="secbtn">Save to device</div><div class="secbtn">Generate again</div></div>
+            <div class="link">Open gallery ▸</div>
+          </div>
+        </div>
+        <div class="actionbar"><div class="genbtn">Generate wallpaper</div></div>
+      </div>
+      <div class="callout"><b>U4 + U5 · Generate</b><br>Engine chips fold into one row naming the current engine (tap to open). Result: one filled <b>Set as wallpaper</b>, secondary Save / Generate again, <b>Open gallery</b> as a link. While painting the button reads <b>“Painting… 12s”</b>, is disabled and a double tap can’t start a second job.</div>
+    </div>
+
+    <!-- GALLERY -->
+    <div class="col">
+      <div class="caption">Gallery <span>· visible ⋯ on every tile</span></div>
+      <div class="phone">
+        <div class="topbar">Gallery</div>
+        <div class="body">
+          <div class="tip"><span>Tip: tap ⋯ on a picture (or long-press it) for more options: set, star, share, delete.</span><span class="got">Got it</span></div>
+          <div class="search">Search names and prompts</div>
+          <div class="chips"><span class="chip on">Newest</span><span class="chip">Oldest</span><span class="chip">Name</span><span class="chip">★ Favourites first</span></div>
+          <div class="chips"><span class="chip on">All 12</span><span class="chip">Generated 8</span><span class="chip">Manual 2</span><span class="chip">Styled 2</span></div>
+          <div class="count">12 wallpapers on this phone</div>
+          <div class="gallerygrid">
+            <div class="tile"><div class="pic"><img src="mobile-app/assets/mascot.png" alt=""></div><span class="badge more hl">⋯</span><span class="badge star">☆</span><div class="tcap">frog pond at dusk</div></div>
+            <div class="tile"><div class="pic"><img src="mobile-app/assets/mascot.png" alt=""></div><span class="badge more hl">⋯</span><span class="badge star">★</span><div class="tcap">forest snowman</div></div>
+            <div class="tile"><div class="pic"><img src="mobile-app/assets/mascot.png" alt=""></div><span class="badge more hl">⋯</span><span class="badge star">☆</span><div class="tcap">neon lily pad</div></div>
+            <div class="tile"><div class="pic"><img src="mobile-app/assets/mascot.png" alt=""></div><span class="badge more hl">⋯</span><span class="badge star">☆</span><div class="tcap">pixel art frog</div></div>
+          </div>
+        </div>
+        <div class="tabs">
+          <div class="tab"><span class="glyph">⌂</span>Home</div>
+          <div class="tab"><span class="glyph">🎨</span>Generate</div>
+          <div class="tab active"><span class="glyph">🖼️</span>Gallery</div>
+          <div class="tab"><span class="glyph">💬</span>Chat</div>
+          <div class="tab"><span class="glyph">⚙️</span>Settings</div>
+        </div>
+      </div>
+      <div class="callout"><b>U7 + U8 · Gallery</b><br>Every tile has a visible <b>⋯</b> button that opens the same action sheet as long-press, labelled for TalkBack. Empty gallery now says “No wallpapers yet” with a <b>Generate a wallpaper</b> button; empty Prompt history gets a <b>Go to Generate</b> button too.</div>
+    </div>
+
+    <!-- DETAIL -->
+    <div class="col">
+      <div class="caption">Detail <span>· one primary, quiet secondaries</span></div>
+      <div class="phone">
+        <div class="topbar"><span class="back">←</span>Detail</div>
+        <div class="body">
+          <div class="detailimg"><img src="mobile-app/assets/mascot.png" alt=""></div>
+          <div class="prompttext">a serene frog pond at dusk, pastel colors</div>
+          <div class="targetlabel">Use it on</div>
+          <div class="chips3"><span class="chip">Home screen</span><span class="chip">Lock screen</span><span class="chip on">Both</span></div>
+          <div class="fillbtn hl">Set as wallpaper</div>
+          <div class="grid2"><div class="secbtn">Save to device</div><div class="secbtn">Share</div></div>
+          <div class="grid2"><div class="secbtn">Add text</div><div class="secbtn">Generate again</div></div>
+          <div class="deletebtn">Delete image</div>
+        </div>
+      </div>
+      <div class="callout"><b>U6 · Detail</b><br>The picker is now labelled <b>Use it on</b> (Home screen · Lock screen · Both) instead of “Set wallpaper on”, and <b>Set as wallpaper</b> is the filled button (Save to device is filled instead only when the phone can’t set wallpapers). Share, Add text and Generate again sit in one 2×2 grid; Delete stays on its own.</div>
+    </div>
+
+    <!-- HISTORY -->
+    <div class="col">
+      <div class="caption">Prompt history <span>· Edit first, safer Make again</span></div>
+      <div class="phone">
+        <div class="topbar"><span class="back">←</span>Prompt history</div>
+        <div class="body">
+          <div class="search">Search prompts...</div>
+          <div class="count">3 prompts</div>
+          <div class="hcard">
+            <div class="ptext">a serene frog pond at dusk, pastel colors</div>
+            <div class="hrow hl"><div class="edit">Edit</div><div class="again">Make again</div></div>
+          </div>
+          <div class="hcard">
+            <div class="ptext">a snowman in a misty pine forest, golden hour</div>
+            <div class="avoid">Avoid: text, watermark</div>
+            <div class="hrow hl"><div class="edit">Edit</div><div class="again">Starting…</div></div>
+          </div>
+          <div class="hcard">
+            <div class="ptext">neon lily pad, cyberpunk reflection</div>
+            <div class="hrow"><div class="edit">Edit</div><div class="again">Make again</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="callout"><b>U3 · Prompt history</b><br><b>Edit</b> is now the filled button: it loads the prompt into Generate and nothing runs until you tap Generate. <b>Make again</b> is the quieter button, guards double taps and shows <b>Starting…</b> while Generate opens.</div>
+    </div>
+  </div>
+
+  <div class="note">
+    <b>Also changed (not pictured):</b> the welcome tour now names the bottom tabs (Home, Generate, Gallery, Chat, Settings) and points at Prompt history in Settings, and <b>Settings → Help</b> has a “Show the welcome tour again” row · Settings → About &amp; diagnostics shows Server URL and server version · icon-only controls got TalkBack labels · check:screens is now 61 checks; all 28 suites pass.<br>
+    <b>Not done this pass:</b> U10 Build-screen simplification (sticky “Use this prompt” footer, collapsed recipes/sessions) and folding Gallery’s three filter chip rows into one — both are larger, riskier UI moves and were left for next time. Nothing is released: commits <code>8b1a66d</code> (phase 1), <code>5f3e050</code> (phase 2), <code>892fc18</code> (phase 3+4) are local on <code>main</code>.
+  </div>
+</body>
+</html>
