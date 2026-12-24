@@ -48,7 +48,8 @@ import {
   recordError,
 } from '../services/errorLog';
 import Constants from 'expo-constants';
-import { describeBackupAge, lastBackupAt } from '../services/backupFormat';
+import { describeBackupAge, lastBackupAt, markBackupDone, restoreBackupImages } from '../services/backupFormat';
+import { exportGalleryBackup, pickGalleryBackup } from '../services/galleryBackup';
 import { resetWelcome } from '../services/firstRun';
 import { RELEASES_URL, runningVersion } from '../services/updateCheck';
 import { refreshUpdateIfStale } from '../services/updateState';
@@ -561,6 +562,9 @@ export default function SettingsScreen() {
   const [importing, setImporting] = useState(false);
   const [importNotice, setImportNotice] = useState(null);
   const [lastBackupLabel, setLastBackupLabel] = useState('…');
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [restoreBusy, setRestoreBusy] = useState(false);
+  const [backupNotice, setBackupNotice] = useState(null);
 
   const refreshGallerySource = useCallback(async () => {
     try {
@@ -599,6 +603,59 @@ export default function SettingsScreen() {
     setImportNotice({ kind: result.ok ? 'ok' : 'error', text: describeImport(result) });
     await refreshGallerySource();
     setImporting(false);
+  };
+
+  const backUpGallery = async () => {
+    if (backupBusy) {
+      return;
+    }
+    setBackupBusy(true);
+    setBackupNotice(null);
+    try {
+      const result = await exportGalleryBackup();
+      if (result.ok) {
+        await markBackupDone();
+        await refreshGallerySource();
+      }
+      setBackupNotice({
+        kind: result.ok ? 'ok' : 'error',
+        text: result.message || (result.ok ? 'Backup saved.' : 'Backup failed.'),
+      });
+    } catch (err) {
+      setBackupNotice({ kind: 'error', text: (err && err.message) || 'Backup failed.' });
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const restoreGalleryBackup = async () => {
+    if (restoreBusy) {
+      return;
+    }
+    setRestoreBusy(true);
+    setBackupNotice(null);
+    try {
+      const picked = await pickGalleryBackup();
+      if (!picked || picked.cancelled) {
+        return;
+      }
+      if (!picked.ok) {
+        setBackupNotice({ kind: 'error', text: picked.error || 'Could not read that backup.' });
+        return;
+      }
+      const result = await restoreBackupImages(picked.doc.images);
+      setBackupNotice({
+        kind: result.failed === 0 ? 'ok' : 'error',
+        text:
+          `Restored ${result.restored} image${result.restored === 1 ? '' : 's'}` +
+          (result.failed ? ` (${result.failed} could not be restored).` : '.'),
+      });
+      await refreshGallerySource();
+    } catch (err) {
+      setBackupNotice({ kind: 'error', text: (err && err.message) || 'Restore failed.' });
+    } finally {
+      setRestoreBusy(false);
+    }
   };
 
   // ---- Offline storage (cached images + queued generations) --------------
@@ -1441,9 +1498,50 @@ export default function SettingsScreen() {
               <Text style={styles.aboutKey}>Last gallery backup</Text>
               <Text style={styles.aboutValue}>{lastBackupLabel}</Text>
             </View>
+            <View style={styles.buttonRow}>
+              <Pressable
+                style={[styles.button, styles.buttonSecondary]}
+                onPress={backUpGallery}
+                disabled={backupBusy}
+              >
+                {backupBusy ? (
+                  <View style={styles.busyRow}>
+                    <ActivityIndicator color={colors.text} />
+                    <Text style={styles.buttonSecondaryText}>Backing up…</Text>
+                  </View>
+                ) : (
+                  <Text style={styles.buttonSecondaryText}>Back up gallery</Text>
+                )}
+              </Pressable>
+              <Pressable
+                style={[styles.button, styles.buttonSecondary]}
+                onPress={restoreGalleryBackup}
+                disabled={restoreBusy}
+              >
+                {restoreBusy ? (
+                  <View style={styles.busyRow}>
+                    <ActivityIndicator color={colors.text} />
+                    <Text style={styles.buttonSecondaryText}>Restoring…</Text>
+                  </View>
+                ) : (
+                  <Text style={styles.buttonSecondaryText}>Restore from backup</Text>
+                )}
+              </Pressable>
+            </View>
+            {backupNotice !== null && (
+              <Text
+                style={[
+                  styles.shuffleNotice,
+                  backupNotice.kind === 'error' ? styles.shuffleNoticeError : null,
+                ]}
+              >
+                {backupNotice.text}
+              </Text>
+            )}
             <Text style={styles.hint}>
-              The gallery lives only on this device. Use the + menu in the Gallery to
-              save a backup file - keep it somewhere safe (Downloads, Files, Drive).
+              The gallery lives only on this device. Back up saves one file with every
+              wallpaper - keep it somewhere safe (Downloads, Files, Drive). Restore puts
+              a backup file's images back into the gallery.
             </Text>
             {/* SD-card import needs Android's folder access (SAF); on iOS
                 there is no folder to grant, so the button would only fail. */}
