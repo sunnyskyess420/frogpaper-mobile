@@ -1167,6 +1167,21 @@ export default function GalleryScreen() {
                         {shuffleBusy ? 'Picking…' : '🎲 Random wallpaper'}
                       </Text>
                     </Pressable>
+                    {/* Pull-to-refresh is a touch gesture - on web this chip
+                        is the only way to re-pull the gallery list. */}
+                    {Platform.OS === 'web' && (
+                      <Pressable
+                        style={styles.toolChip}
+                        onPress={onRefresh}
+                        disabled={refreshing}
+                        accessibilityRole="button"
+                        accessibilityLabel="Refresh the gallery"
+                      >
+                        <Text style={styles.toolChipText}>
+                          {refreshing ? 'Refreshing…' : '↻ Refresh'}
+                        </Text>
+                      </Pressable>
+                    )}
                   </View>
                 </View>
               </>

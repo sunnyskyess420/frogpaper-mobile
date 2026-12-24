@@ -10,6 +10,7 @@ import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Platform,
   Pressable,
   RefreshControl,
   Text,
@@ -246,6 +247,23 @@ export default function HistoryScreen() {
                 ? `${filtered.length} of ${items.length} prompt${items.length === 1 ? '' : 's'}`
                 : `${items.length} prompt${items.length === 1 ? '' : 's'}`}
             </Text>
+            {/* Pull-to-refresh does not exist on web - this is the refresh. */}
+            {Platform.OS === 'web' && (
+              <Pressable
+                style={styles.webRefresh}
+                onPress={() => {
+                  setRefreshing(true);
+                  load(false);
+                }}
+                disabled={refreshing}
+                accessibilityRole="button"
+                accessibilityLabel="Refresh prompt history"
+              >
+                <Text style={styles.webRefreshText}>
+                  {refreshing ? 'Refreshing…' : '↻ Refresh'}
+                </Text>
+              </Pressable>
+            )}
             {error !== null && (
               <View style={styles.errorCard}>
                 <Text style={styles.errorText}>{error}</Text>
@@ -366,6 +384,17 @@ const styles = themedStyles(() => ({
     textTransform: 'uppercase',
     letterSpacing: 1,
     marginBottom: spacing.sm,
+  },
+  webRefresh: {
+    alignSelf: 'flex-start',
+    marginBottom: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+  },
+  webRefreshText: {
+    color: colors.accent,
+    fontSize: 13,
+    fontWeight: '700',
   },
   hint: {
     color: colors.muted,

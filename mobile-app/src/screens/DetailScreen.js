@@ -238,6 +238,25 @@ export default function DetailScreen() {
   const tapStart = useRef({ x: 0, y: 0, t: 0 });
   const viewerLastTap = useRef(0);
 
+  // Web has no pinch gesture: the on-screen +/- buttons drive the same
+  // animated values the pinch writes, so zooming feels identical.
+  const zoomBy = useCallback(
+    (factor) => {
+      const next = clamp(lastScale.current * factor, 1, MAX_SCALE);
+      scaleAv.stopAnimation();
+      scaleAv.setValue(next);
+      lastScale.current = next;
+      if (next <= 1) {
+        transX.stopAnimation();
+        transY.stopAnimation();
+        transX.setValue(0);
+        transY.setValue(0);
+        lastTrans.current = { x: 0, y: 0 };
+      }
+    },
+    [scaleAv, transX, transY]
+  );
+
   // Viewer gestures: pinch zooms (never closes), drag pans while zoomed,
   // double-tap toggles 2x. Exit = Close button or Android back button.
   const viewerResponder = useMemo(
@@ -722,9 +741,24 @@ export default function DetailScreen() {
                 {favorite ? '\u2605' : '\u2606'}
               </Text>
             </Pressable>
+            {/* Web has no two-finger pinch to open the zoom viewer, so the
+                button is the only way in on that platform. */}
+            {Platform.OS === 'web' && (
+              <Pressable
+                style={styles.zoomButton}
+                onPress={openViewer}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Open the zoom viewer"
+              >
+                <Text style={styles.zoomButtonText}>⤢</Text>
+              </Pressable>
+            )}
           </View>
           <Text style={styles.gestureHint}>
-            Swipe to flip  |  Pinch with two fingers to zoom
+            {Platform.OS === 'web'
+              ? 'Drag to flip  |  Tap ⤢ to zoom'
+              : 'Swipe to flip  |  Pinch with two fingers to zoom'}
           </Text>
 
           {/* The result card's "engine fell back to free Pollinations" notice,
@@ -998,8 +1032,30 @@ export default function DetailScreen() {
           <Pressable style={styles.viewerClose} onPress={closeViewer} hitSlop={8}>
             <Text style={styles.viewerCloseText}>Close</Text>
           </Pressable>
+          {Platform.OS === 'web' && (
+            <View style={styles.viewerZoomControls}>
+              <Pressable
+                style={styles.viewerZoomButton}
+                onPress={() => zoomBy(1 / 1.5)}
+                accessibilityRole="button"
+                accessibilityLabel="Zoom out"
+              >
+                <Text style={styles.viewerZoomText}>−</Text>
+              </Pressable>
+              <Pressable
+                style={styles.viewerZoomButton}
+                onPress={() => zoomBy(1.5)}
+                accessibilityRole="button"
+                accessibilityLabel="Zoom in"
+              >
+                <Text style={styles.viewerZoomText}>+</Text>
+              </Pressable>
+            </View>
+          )}
           <Text style={styles.viewerHint}>
-            Pinch to zoom  |  Drag to move  |  Double-tap toggles  |  Back closes
+            {Platform.OS === 'web'
+              ? 'Drag to move  |  +/− to zoom  |  Close exits'
+              : 'Pinch to zoom  |  Drag to move  |  Double-tap toggles  |  Back closes'}
           </Text>
         </View>
       </Modal>
@@ -1324,6 +1380,45 @@ const styles = themedStyles(() => ({
   },
   starButtonTextOn: {
     color: colors.warn,
+  },
+  // Web-only zoom entry point, bottom-right of the image wrap (the top
+  // corners belong to the star and the position badge).
+  zoomButton: {
+    position: 'absolute',
+    bottom: spacing.sm,
+    right: spacing.sm,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+  },
+  zoomButtonText: {
+    color: colors.onImage,
+    fontSize: 18,
+    lineHeight: 22,
+  },
+  viewerZoomControls: {
+    position: 'absolute',
+    bottom: 40,
+    right: 20,
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  viewerZoomButton: {
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    borderColor: 'rgba(255,255,255,0.4)',
+    borderWidth: 1,
+    borderRadius: radii.pill,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  viewerZoomText: {
+    color: colors.onImage,
+    fontSize: 22,
+    fontWeight: '700',
+    lineHeight: 26,
   },
   // Home / Lock / Both chooser above the Set-as-wallpaper button.
   targetBlock: {
