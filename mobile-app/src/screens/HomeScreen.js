@@ -34,7 +34,7 @@ import { RELEASES_URL, shouldPromptUpdate } from '../services/updateCheck';
 import { apkInstallSupported, installUpdate } from '../services/apkUpdate';
 import { hasSeenWelcome } from '../services/firstRun';
 import { shuffleWallpaperOnce } from '../services/shuffle';
-import { capabilities } from '../services/deviceMedia';
+import { capabilities, saveToDevice, setAsWallpaper } from '../services/deviceMedia';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Storage key for the version string the user dismissed with "Later" or
@@ -78,9 +78,14 @@ export default function HomeScreen() {
   // Which bundled examples already live in the gallery (id -> true). The card
   // stays up until all four are collected or real wallpapers arrive.
   const [exampleSaved, setExampleSaved] = useState({});
-  const [savingExample, setSavingExample] = useState(null);
   const [savingAll, setSavingAll] = useState(false);
   const [exampleNotice, setExampleNotice] = useState(null);
+  // Full-screen preview of a bundled example (index into EXAMPLES, null =
+  // closed). Examples are usable without saving - the modal offers download,
+  // set-as-wallpaper (Android) and an optional save-to-gallery.
+  const [exampleView, setExampleView] = useState(null);
+  const [exampleBusy, setExampleBusy] = useState(false);
+  const [exampleActionMsg, setExampleActionMsg] = useState(null);
   // Guards the merged wallpaper rotation so it can only fire once per app
   // launch, no matter how often the backend check re-runs (pull-to-refresh).
   const rotationRanRef = useRef(false);
@@ -193,30 +198,9 @@ export default function HomeScreen() {
     [exampleUrls]
   );
 
-  // Tap-to-save for the bundled examples, then refresh the count.
-  const saveExample = useCallback(
-    async (example) => {
-      if (savingExample !== null || exampleSaved[example.id]) {
-        return;
-      }
-      setSavingExample(example.id);
-      setExampleNotice(null);
-      try {
-        await persistExample(example);
-        setExampleNotice('Saved to your gallery - find it under Browse gallery.');
-        await refreshGallerySub();
-      } catch (err) {
-        setExampleNotice((err && err.message) || 'Could not save that example.');
-      } finally {
-        setSavingExample(null);
-      }
-    },
-    [savingExample, exampleSaved, persistExample, refreshGallerySub]
-  );
-
   // One tap collects the whole set - per-tap saving felt redundant.
   const saveAllExamples = useCallback(async () => {
-    if (savingAll || savingExample !== null) {
+    if (savingAll) {
       return;
     }
     setSavingAll(true);
@@ -244,7 +228,79 @@ export default function HomeScreen() {
     } finally {
       setSavingAll(false);
     }
-  }, [savingAll, savingExample, exampleSaved, persistExample, refreshGallerySub]);
+  }, [savingAll, exampleSaved, persistExample, refreshGallerySub]);
+
+  // ---- Example preview viewer -------------------------------------------------
+  // Tapping a thumbnail opens the image full-screen with use-it actions, so
+  // examples never have to be saved before they can be enjoyed.
+  const viewedExample = exampleView === null ? null : EXAMPLES[exampleView];
+  const viewedUri = viewedExample ? exampleUrls[viewedExample.id] : null;
+
+  const openExample = useCallback((i) => {
+    setExampleView(i);
+    setExampleActionMsg(null);
+  }, []);
+  const closeExample = useCallback(() => setExampleView(null), []);
+  const stepExample = useCallback((dir) => {
+    setExampleView((i) => {
+      if (i === null) {
+        return i;
+      }
+      return Math.min(EXAMPLES.length - 1, Math.max(0, i + dir));
+    });
+    setExampleActionMsg(null);
+  }, []);
+
+  const runExampleAction = useCallback(
+    async (fn) => {
+      if (exampleBusy) {
+        return;
+      }
+      setExampleBusy(true);
+      setExampleActionMsg(null);
+      try {
+        const message = await fn();
+        if (message) {
+          setExampleActionMsg(message);
+        }
+      } catch (err) {
+        setExampleActionMsg((err && err.message) || 'That did not work.');
+      } finally {
+        setExampleBusy(false);
+      }
+    },
+    [exampleBusy]
+  );
+
+  const saveViewedToGallery = useCallback(
+    () =>
+      runExampleAction(async () => {
+        await persistExample(viewedExample);
+        await refreshGallerySub();
+        return 'Saved to your gallery - find it under Browse gallery.';
+      }),
+    [runExampleAction, persistExample, viewedExample, refreshGallerySub]
+  );
+
+  const downloadViewed = useCallback(
+    () =>
+      runExampleAction(async () => {
+        await saveToDevice(viewedUri, `${viewedExample.id}.jpg`);
+        return Platform.OS === 'web'
+          ? 'Downloaded - set it from your device settings.'
+          : 'Saved to your device.';
+      }),
+    [runExampleAction, viewedUri, viewedExample]
+  );
+
+  const wallpaperViewed = useCallback(
+    () =>
+      runExampleAction(async () => {
+        const result = await setAsWallpaper(viewedUri, 'home');
+        return (result && result.message) || 'Wallpaper set.';
+      }),
+    [runExampleAction, viewedUri]
+  );
 
   // Runs the queue once per app open, best-effort and quiet like the
   // shuffle-on-open in checkBackend below. Entries the server already refused
@@ -591,20 +647,17 @@ export default function HomeScreen() {
           <Text style={styles.exampleTitle}>Try an example</Text>
           <Text style={styles.exampleSub}>
             {savedExampleCount > 0
-              ? `${savedExampleCount} of ${EXAMPLES.length} saved - tap another to collect it.`
-              : 'Tap a sample to save it to your gallery - no generating needed.'}
+              ? `${savedExampleCount} of ${EXAMPLES.length} saved - tap one to preview it.`
+              : 'Tap a sample to preview it - save or set the ones you like.'}
           </Text>
           <View style={styles.exampleRow}>
-            {EXAMPLES.map((example) => (
+            {EXAMPLES.map((example, i) => (
               <Pressable
                 key={example.id}
                 style={styles.exampleThumbWrap}
-                onPress={() => saveExample(example)}
-                disabled={savingExample !== null || exampleSaved[example.id] !== undefined}
+                onPress={() => openExample(i)}
                 accessibilityRole="button"
-                accessibilityLabel={
-                  exampleSaved[example.id] ? 'Example already in gallery' : 'Save example wallpaper'
-                }
+                accessibilityLabel="Preview example wallpaper"
               >
                 {exampleUrls[example.id] ? (
                   <Image
@@ -615,11 +668,7 @@ export default function HomeScreen() {
                 ) : (
                   <View style={[styles.exampleThumb, styles.exampleThumbLoading]} />
                 )}
-                {savingExample === example.id ? (
-                  <View style={styles.exampleThumbOverlay}>
-                    <ActivityIndicator color={colors.text} />
-                  </View>
-                ) : exampleSaved[example.id] ? (
+                {exampleSaved[example.id] ? (
                   <View style={styles.exampleThumbOverlay}>
                     <Text style={styles.exampleThumbDone}>{'\u2713'}</Text>
                   </View>
@@ -628,9 +677,9 @@ export default function HomeScreen() {
             ))}
           </View>
           <Pressable
-            style={[styles.exampleSaveAll, (savingAll || savingExample !== null) && styles.exampleSaveAllDisabled]}
+            style={[styles.exampleSaveAll, savingAll && styles.exampleSaveAllDisabled]}
             onPress={saveAllExamples}
-            disabled={savingAll || savingExample !== null}
+            disabled={savingAll}
             accessibilityRole="button"
             accessibilityLabel="Save all example wallpapers to the gallery"
           >
@@ -737,6 +786,96 @@ export default function HomeScreen() {
       {Platform.OS !== 'web' && (
         <Text style={styles.footer}>Pull down to re-check the backend connection.</Text>
       )}
+
+      {/* Bundled-example preview: full-screen image with use-it actions, so a
+          sample can be enjoyed without ever touching the gallery. */}
+      <Modal
+        visible={exampleView !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={closeExample}
+      >
+        <View style={styles.exampleViewerBackdrop}>
+          {viewedUri ? (
+            <Image
+              source={{ uri: viewedUri }}
+              style={styles.exampleViewerImage}
+              resizeMode="contain"
+            />
+          ) : (
+            <ActivityIndicator color={colors.text} />
+          )}
+          <Pressable
+            style={styles.exampleViewerClose}
+            onPress={closeExample}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Close preview"
+          >
+            <Text style={styles.exampleViewerCloseText}>{'\u2715'}</Text>
+          </Pressable>
+          <Text style={styles.exampleViewerPos}>
+            {exampleView !== null ? `${exampleView + 1} / ${EXAMPLES.length}` : ''}
+          </Text>
+          <Pressable
+            style={[styles.exampleViewerNav, styles.exampleViewerNavLeft, exampleView === 0 && styles.exampleViewerNavDisabled]}
+            onPress={() => stepExample(-1)}
+            disabled={exampleView === 0}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Previous example"
+          >
+            <Text style={styles.exampleViewerNavText}>{'\u2039'}</Text>
+          </Pressable>
+          <Pressable
+            style={[styles.exampleViewerNav, styles.exampleViewerNavRight, exampleView === EXAMPLES.length - 1 && styles.exampleViewerNavDisabled]}
+            onPress={() => stepExample(1)}
+            disabled={exampleView === EXAMPLES.length - 1}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Next example"
+          >
+            <Text style={styles.exampleViewerNavText}>{'\u203A'}</Text>
+          </Pressable>
+          <View style={styles.exampleViewerBar}>
+            {exampleActionMsg !== null && (
+              <Text style={styles.exampleViewerMsg}>{exampleActionMsg}</Text>
+            )}
+            <View style={styles.exampleViewerButtons}>
+              <Pressable
+                style={[styles.exampleViewerButton, (exampleBusy || (viewedExample && exampleSaved[viewedExample.id])) && styles.exampleViewerButtonDisabled]}
+                onPress={saveViewedToGallery}
+                disabled={exampleBusy || !viewedUri || (viewedExample && exampleSaved[viewedExample.id] !== undefined)}
+                accessibilityRole="button"
+              >
+                <Text style={styles.exampleViewerButtonText}>
+                  {viewedExample && exampleSaved[viewedExample.id] ? 'In gallery \u2713' : 'Save to gallery'}
+                </Text>
+              </Pressable>
+              <Pressable
+                style={[styles.exampleViewerButton, (exampleBusy || !viewedUri) && styles.exampleViewerButtonDisabled]}
+                onPress={downloadViewed}
+                disabled={exampleBusy || !viewedUri}
+                accessibilityRole="button"
+              >
+                <Text style={styles.exampleViewerButtonText}>
+                  {Platform.OS === 'web' ? 'Download' : 'Save to device'}
+                </Text>
+              </Pressable>
+              {capabilities.canSetWallpaper && (
+                <Pressable
+                  style={[styles.exampleViewerButton, (exampleBusy || !viewedUri) && styles.exampleViewerButtonDisabled]}
+                  onPress={wallpaperViewed}
+                  disabled={exampleBusy || !viewedUri}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.exampleViewerButtonText}>Set as wallpaper</Text>
+                </Pressable>
+              )}
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       {/* The one-time-per-release update prompt. The buttons persist the
           dismissed version before the modal closes; "Get update" is the
@@ -949,6 +1088,105 @@ const styles = themedStyles(() => ({
     color: colors.accent,
     fontSize: 13,
     marginTop: spacing.sm,
+  },
+  // ---- Example preview viewer ----
+  exampleViewerBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.96)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  exampleViewerImage: {
+    width: '100%',
+    height: '100%',
+  },
+  exampleViewerClose: {
+    position: 'absolute',
+    top: 48,
+    right: 20,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  exampleViewerCloseText: {
+    color: colors.onImage,
+    fontSize: 18,
+    lineHeight: 22,
+  },
+  exampleViewerPos: {
+    position: 'absolute',
+    top: 56,
+    left: 0,
+    right: 0,
+    textAlign: 'center',
+    color: colors.onImage,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  exampleViewerNav: {
+    position: 'absolute',
+    top: '50%',
+    marginTop: -18,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  exampleViewerNavLeft: {
+    left: 16,
+  },
+  exampleViewerNavRight: {
+    right: 16,
+  },
+  exampleViewerNavDisabled: {
+    opacity: 0.3,
+  },
+  exampleViewerNavText: {
+    color: colors.onImage,
+    fontSize: 26,
+    lineHeight: 30,
+    marginTop: -2,
+  },
+  exampleViewerBar: {
+    position: 'absolute',
+    bottom: 32,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    paddingHorizontal: spacing.lg,
+  },
+  exampleViewerMsg: {
+    color: colors.onImage,
+    fontSize: 13,
+    textAlign: 'center',
+    marginBottom: spacing.sm,
+  },
+  exampleViewerButtons: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
+  exampleViewerButton: {
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    borderColor: 'rgba(255,255,255,0.4)',
+    borderWidth: 1,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  exampleViewerButtonDisabled: {
+    opacity: 0.4,
+  },
+  exampleViewerButtonText: {
+    color: colors.onImage,
+    fontSize: 13,
+    fontWeight: '700',
   },
   dailyCard: {
     flexDirection: 'row',

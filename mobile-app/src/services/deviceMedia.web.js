@@ -4,7 +4,7 @@
 //   temporary object-URL anchor (works in all modern browsers; the backend
 //   already sends CORS headers on /api/*).
 // - set wallpaper: not possible from a browser - explain and stop.
-export async function saveToDevice(remoteUrl) {
+export async function saveToDevice(remoteUrl, filename) {
   const response = await fetch(remoteUrl);
   if (!response.ok) {
     throw new Error(`Download failed (HTTP ${response.status}).`);
@@ -13,7 +13,7 @@ export async function saveToDevice(remoteUrl) {
   const objectUrl = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = objectUrl;
-  link.download = fileNameFrom(remoteUrl);
+  link.download = filename || fileNameFrom(remoteUrl);
   document.body.appendChild(link);
   link.click();
   link.remove();
