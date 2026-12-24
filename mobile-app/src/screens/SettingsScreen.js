@@ -48,7 +48,7 @@ import {
   recordError,
 } from '../services/errorLog';
 import Constants from 'expo-constants';
-import { getRecoveryKey, setRecoveryKey } from '../services/deviceId';
+import { describeBackupAge, lastBackupAt } from '../services/backupFormat';
 import { resetWelcome } from '../services/firstRun';
 import { RELEASES_URL, runningVersion } from '../services/updateCheck';
 import { refreshUpdateIfStale } from '../services/updateState';
@@ -560,17 +560,18 @@ export default function SettingsScreen() {
   const [galleryCount, setGalleryCount] = useState(0);
   const [importing, setImporting] = useState(false);
   const [importNotice, setImportNotice] = useState(null);
-  // Web-only: a user-chosen id that survives a browser-data wipe, so the
-  // server-side copies can be restored into a fresh gallery.
-  const [recoveryKey, setRecoveryKey] = useState('');
-  const [recoveryKeySaved, setRecoveryKeySaved] = useState(null);
-  const [recoveryNotice, setRecoveryNotice] = useState(null);
+  const [lastBackupLabel, setLastBackupLabel] = useState('…');
 
   const refreshGallerySource = useCallback(async () => {
     try {
-      const [source, count] = await Promise.all([getGallerySource(), localImageCount()]);
+      const [source, count, lastBackup] = await Promise.all([
+        getGallerySource(),
+        localImageCount(),
+        lastBackupAt(),
+      ]);
       setGallerySourceState(source);
       setGalleryCount(count);
+      setLastBackupLabel(describeBackupAge(lastBackup));
     } catch (err) {
       // informational - never block Settings
     }
@@ -579,39 +580,6 @@ export default function SettingsScreen() {
   useEffect(() => {
     refreshGallerySource();
   }, [refreshGallerySource]);
-
-  useEffect(() => {
-    if (Platform.OS !== 'web') {
-      return;
-    }
-    getRecoveryKey()
-      .then((key) => {
-        setRecoveryKeySaved(key);
-        setRecoveryKey(key || '');
-      })
-      .catch(() => {});
-  }, []);
-
-  const saveRecoveryKey = async (value) => {
-    setRecoveryNotice(null);
-    const next = value !== undefined ? value : recoveryKey;
-    try {
-      const saved = await setRecoveryKey(next);
-      setRecoveryKeySaved(saved);
-      setRecoveryKey(saved || '');
-      setRecoveryNotice({
-        kind: 'ok',
-        text: saved
-          ? `Recovery key set to "${saved}". Write it down - you will need it after a browser reset.`
-          : 'Recovery key cleared. This browser is back on a private id.',
-      });
-    } catch (err) {
-      setRecoveryNotice({
-        kind: 'error',
-        text: (err && err.message) || 'Could not save the recovery key.',
-      });
-    }
-  };
 
   const chooseGallerySource = async (next) => {
     setGallerySourceState(next);
@@ -1469,6 +1437,14 @@ export default function SettingsScreen() {
               <Text style={styles.aboutKey}>Images on this phone</Text>
               <Text style={styles.aboutValue}>{galleryCount}</Text>
             </View>
+            <View style={styles.aboutRow}>
+              <Text style={styles.aboutKey}>Last gallery backup</Text>
+              <Text style={styles.aboutValue}>{lastBackupLabel}</Text>
+            </View>
+            <Text style={styles.hint}>
+              The gallery lives only on this device. Use the + menu in the Gallery to
+              save a backup file - keep it somewhere safe (Downloads, Files, Drive).
+            </Text>
             {/* SD-card import needs Android's folder access (SAF); on iOS
                 there is no folder to grant, so the button would only fail. */}
             {Platform.OS === 'android' && (
@@ -1502,57 +1478,6 @@ export default function SettingsScreen() {
           </>
         )}
 
-        {/* Browser storage can be wiped, so the web build offers a recovery
-            key: a memorable id the server remembers. Same key on any browser
-            (or after a wipe) + "Restore from server" in the Gallery brings the
-            pictures back while the server still holds them. */}
-        {Platform.OS === 'web' && gallerySource === PHONE && (
-          <>
-            <View style={styles.separator} />
-            <Text style={styles.inputLabel}>Gallery recovery key</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g. sarahs-wallpapers"
-              placeholderTextColor={colors.muted}
-              value={recoveryKey}
-              onChangeText={setRecoveryKey}
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-            <View style={styles.buttonRow}>
-              <Pressable
-                style={[styles.button, styles.buttonSecondary]}
-                onPress={saveRecoveryKey}
-              >
-                <Text style={styles.buttonSecondaryText}>Save key</Text>
-              </Pressable>
-              {recoveryKeySaved && (
-                <Pressable
-                  style={[styles.button, styles.buttonSecondary]}
-                  onPress={() => saveRecoveryKey('')}
-                >
-                  <Text style={styles.buttonSecondaryText}>Clear</Text>
-                </Pressable>
-              )}
-            </View>
-            {recoveryNotice !== null && (
-              <Text
-                style={[
-                  styles.shuffleNotice,
-                  recoveryNotice.kind === 'error' ? styles.shuffleNoticeError : null,
-                ]}
-              >
-                {recoveryNotice.text}
-              </Text>
-            )}
-            <Text style={styles.hint}>
-              Clearing browser data erases this gallery. FrogPaper's backend keeps a copy
-              of each wallpaper for 7 days - set a key, write it down, and after a wipe
-              enter the same key here, then tap "Restore from server" in the Gallery to
-              get your pictures back.
-            </Text>
-          </>
-        )}
       </SettingsCard>
 
       <SettingsCard

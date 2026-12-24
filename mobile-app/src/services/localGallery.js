@@ -275,6 +275,30 @@ export async function saveLocalImage({ bytes, remoteUrl, localUri, filename, met
   }
 }
 
+// Raw bytes + metadata for one image, for the gallery backup file. `data` is
+// base64 so it survives JSON.stringify into a single shareable file.
+export async function readLocalImageData(filename) {
+  const dir = localDir();
+  const name = storeName(filename);
+  if (!dir || !name) {
+    return { ok: false, message: 'This phone cannot read the gallery.' };
+  }
+  try {
+    const file = new File(dir, name);
+    if (!file.exists) {
+      return { ok: false, message: 'That image is not on this phone.' };
+    }
+    const meta = await readMeta(dir, name);
+    const data = await file.base64();
+    if (!data) {
+      return { ok: false, message: 'Could not read that image.' };
+    }
+    return { ok: true, filename: name, data, meta: meta || null, size: file.size || 0 };
+  } catch (err) {
+    return { ok: false, message: (err && err.message) || 'Could not read that image.' };
+  }
+}
+
 // Removes the image and its sidecar - and nothing else.
 export async function deleteLocalImage(filename) {
   const dir = localDir();
@@ -492,6 +516,7 @@ export default {
   localImageCount,
   getLocalGalleryStats,
   getLocalImage,
+  readLocalImageData,
   saveLocalImage,
   deleteLocalImage,
   importFromFolder,

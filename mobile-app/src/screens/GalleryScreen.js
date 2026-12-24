@@ -67,6 +67,14 @@ import {
   subscribeDimensions,
 } from '../services/galleryDimensions';
 import { exportImages, pickExportFolder } from '../services/bulkExport';
+import { exportGalleryBackup, pickGalleryBackup } from '../services/galleryBackup';
+import {
+  backupIsDue,
+  daysSinceBackup,
+  lastBackupAt,
+  markBackupDone,
+  restoreBackupImages,
+} from '../services/backupFormat';
 import { hasSeenTip, markTipSeen } from '../services/coachTips';
 import { shuffleWallpaperOnce } from '../services/shuffle';
 import WallpaperImage from '../components/WallpaperImage';
@@ -186,7 +194,11 @@ export default function GalleryScreen() {
   // small menu that holds Upload image.
   const [sortFilterOpen, setSortFilterOpen] = useState(false);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
-  const [restoring, setRestoring] = useState(false);
+  // Gallery backup: lastBackup stays undefined until the first read lands so
+  // the reminder does not flash before we know the real age.
+  const [lastBackup, setLastBackup] = useState(undefined);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [restoreBusy, setRestoreBusy] = useState(false);
   // useFocusEffect below must know whether the grid already has images without
   // re-subscribing on every render (which would make it reload in a loop).
   const imageCountRef = useRef(0);
@@ -194,6 +206,12 @@ export default function GalleryScreen() {
   useEffect(() => {
     imageCountRef.current = images.length;
   }, [images.length]);
+
+  useEffect(() => {
+    lastBackupAt()
+      .then(setLastBackup)
+      .catch(() => setLastBackup(null));
+  }, []);
 
   const load = useCallback(async (showSpinner = true) => {
     if (showSpinner) {
@@ -345,62 +363,62 @@ export default function GalleryScreen() {
     load(false);
   }, [load]);
 
-  // Web-only recovery: pull every server-side copy this install owns back
-  // into the browser gallery. This is what makes a cleared browser survivable
-  // - the server keeps images for a window (FROGPAPER_HANDOFF_TTL_MINUTES)
-  // and a recovery key in Settings keeps the device id stable across wipes.
-  const restoreFromServer = useCallback(async () => {
-    setRestoring(true);
+  // ---- Gallery backup -------------------------------------------------------
+  // One JSON file with every local image (base64) + metadata. The owner keeps
+  // it wherever they keep files; the reminder below nags every few days because
+  // the gallery itself is only as durable as the device/browser holds it.
+  const backUpNow = async () => {
+    if (backupBusy) {
+      return;
+    }
+    setBackupBusy(true);
     setNotice(null);
     try {
-      const result = await api.gallery(500);
-      const entries = result.images || [];
-      let saved = 0;
-      let failed = 0;
-      for (const entry of entries) {
-        const filename = entry && entry.filename;
-        if (!filename) {
-          continue;
-        }
-        const res = await saveLocalImage({
-          remoteUrl: api.imageUrl(filename),
-          filename,
-          meta: {
-            source: 'phone',
-            prompt: typeof entry.prompt === 'string' ? entry.prompt : undefined,
-            negativePrompt:
-              typeof entry.negative_prompt === 'string' ? entry.negative_prompt : undefined,
-            provider: typeof entry.provider === 'string' ? entry.provider : undefined,
-            width: Number.isFinite(entry.width) ? entry.width : undefined,
-            height: Number.isFinite(entry.height) ? entry.height : undefined,
-          },
-        });
-        if (res && res.ok) {
-          saved += 1;
-        } else {
-          failed += 1;
-        }
+      const result = await exportGalleryBackup();
+      if (result.ok) {
+        await markBackupDone();
+        setLastBackup(Date.now());
       }
-      if (entries.length === 0) {
-        setNotice({ kind: 'ok', text: 'The server has no saved copies for this install.' });
-      } else {
-        setNotice({
-          kind: failed === 0 ? 'ok' : 'error',
-          text:
-            `Restored ${saved} image${saved === 1 ? '' : 's'} from the server` +
-            (failed ? ` (${failed} could not be fetched).` : '.'),
-        });
+      setNotice({
+        kind: result.ok ? 'ok' : 'error',
+        text: result.message || (result.ok ? 'Backup saved.' : 'Backup failed.'),
+      });
+    } catch (err) {
+      setNotice({ kind: 'error', text: (err && err.message) || 'Backup failed.' });
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const restoreBackup = async () => {
+    if (restoreBusy) {
+      return;
+    }
+    setRestoreBusy(true);
+    setNotice(null);
+    try {
+      const picked = await pickGalleryBackup();
+      if (!picked || picked.cancelled) {
+        return;
       }
+      if (!picked.ok) {
+        setNotice({ kind: 'error', text: picked.error || 'Could not read that backup.' });
+        return;
+      }
+      const result = await restoreBackupImages(picked.doc.images);
+      setNotice({
+        kind: result.failed === 0 ? 'ok' : 'error',
+        text:
+          `Restored ${result.restored} image${result.restored === 1 ? '' : 's'}` +
+          (result.failed ? ` (${result.failed} could not be restored).` : '.'),
+      });
       await load(false);
     } catch (err) {
-      setNotice({
-        kind: 'error',
-        text: (err && err.message) || 'Could not reach the server.',
-      });
+      setNotice({ kind: 'error', text: (err && err.message) || 'Restore failed.' });
     } finally {
-      setRestoring(false);
+      setRestoreBusy(false);
     }
-  }, [load]);
+  };
 
   const sourceUri = useCallback(
     (item) => (source === PHONE ? item.uri : api.imageUrl(item.filename)),
@@ -1064,6 +1082,9 @@ export default function GalleryScreen() {
   }
 
   const phoneMode = source === PHONE;
+  const backupDays = daysSinceBackup(lastBackup);
+  const showBackupReminder =
+    lastBackup !== undefined && phoneMode && total > 0 && backupIsDue(lastBackup);
   const offlineNoList = !phoneMode && error !== null && error.offline && images.length === 0;
 
   return (
@@ -1097,6 +1118,26 @@ export default function GalleryScreen() {
             {migrationNotice !== null && (
               <View style={styles.noticeCard}>
                 <Text style={styles.noticeText}>{migrationNotice}</Text>
+              </View>
+            )}
+            {showBackupReminder && (
+              <View style={styles.tipCard}>
+                <Text style={styles.tipText}>
+                  {lastBackup === null
+                    ? 'Your gallery only lives on this device - save a backup file somewhere safe.'
+                    : `Last backup was ${backupDays} day${backupDays === 1 ? '' : 's'} ago - worth saving a fresh copy.`}
+                </Text>
+                <Pressable
+                  style={styles.tipButton}
+                  onPress={backUpNow}
+                  disabled={backupBusy}
+                  accessibilityRole="button"
+                  accessibilityLabel="Back up the gallery to a file"
+                >
+                  <Text style={styles.tipButtonText}>
+                    {backupBusy ? 'Backing up…' : 'Back up now'}
+                  </Text>
+                </Pressable>
               </View>
             )}
             {tipVisible && (
@@ -1278,21 +1319,6 @@ export default function GalleryScreen() {
                       >
                         <Text style={styles.toolChipText}>
                           {refreshing ? 'Refreshing…' : '↻ Refresh'}
-                        </Text>
-                      </Pressable>
-                    )}
-                    {/* Recovery path for a wiped browser: re-download every
-                        server copy this install owns into the local gallery. */}
-                    {Platform.OS === 'web' && phoneMode && (
-                      <Pressable
-                        style={styles.toolChip}
-                        onPress={restoreFromServer}
-                        disabled={restoring}
-                        accessibilityRole="button"
-                        accessibilityLabel="Restore images the server still holds for this install"
-                      >
-                        <Text style={styles.toolChipText}>
-                          {restoring ? 'Restoring…' : '⇩ Restore from server'}
                         </Text>
                       </Pressable>
                     )}
@@ -1519,6 +1545,30 @@ export default function GalleryScreen() {
             >
               <Text style={styles.sheetRowText}>
                 {uploading ? 'Uploading…' : 'Upload image'}
+              </Text>
+            </Pressable>
+            <Pressable
+              style={styles.sheetRow}
+              onPress={() => {
+                setAddMenuOpen(false);
+                backUpNow();
+              }}
+              disabled={backupBusy}
+            >
+              <Text style={styles.sheetRowText}>
+                {backupBusy ? 'Backing up…' : 'Back up gallery to a file'}
+              </Text>
+            </Pressable>
+            <Pressable
+              style={styles.sheetRow}
+              onPress={() => {
+                setAddMenuOpen(false);
+                restoreBackup();
+              }}
+              disabled={restoreBusy}
+            >
+              <Text style={styles.sheetRowText}>
+                {restoreBusy ? 'Restoring…' : 'Restore from backup file'}
               </Text>
             </Pressable>
             <Pressable style={styles.sheetCancel} onPress={() => setAddMenuOpen(false)}>

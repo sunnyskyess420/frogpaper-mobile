@@ -234,6 +234,38 @@ export async function getLocalImage(filename) {
   }
 }
 
+// Raw bytes + metadata for one image, for the gallery backup file. `data` is
+// base64 so it survives JSON.stringify into a single downloadable file.
+export async function readLocalImageData(filename) {
+  const db = await openDb();
+  const name = storeName(filename);
+  if (!db || !name) {
+    return { ok: false, message: 'This browser cannot read the gallery.' };
+  }
+  try {
+    const record = await getOne(db, name);
+    if (!record || !record.blob) {
+      return { ok: false, message: 'That image is not in this browser gallery.' };
+    }
+    const buffer = await record.blob.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    let binary = '';
+    const CHUNK = 0x8000;
+    for (let i = 0; i < bytes.length; i += CHUNK) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+    }
+    return {
+      ok: true,
+      filename: record.name,
+      data: btoa(binary),
+      meta: record.meta || null,
+      size: record.blob.size,
+    };
+  } catch (err) {
+    return { ok: false, message: (err && err.message) || 'Could not read that image.' };
+  }
+}
+
 async function blobFromInput({ bytes, remoteUrl, localUri }, name) {
   if (bytes !== undefined && bytes !== null) {
     if (typeof bytes === 'string') {
@@ -343,6 +375,7 @@ export default {
   localImageCount,
   getLocalGalleryStats,
   getLocalImage,
+  readLocalImageData,
   saveLocalImage,
   deleteLocalImage,
   importFromFolder,

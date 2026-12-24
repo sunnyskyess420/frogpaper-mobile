@@ -19,7 +19,7 @@ import Constants from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { recordError } from './errorLog';
-import { getDeviceId, deviceIdIfLoaded } from './deviceId';
+import { getDeviceId } from './deviceId';
 
 export const EMULATOR_ALIAS = '10.0.2.2'; // Android emulator alias for the host machine
 // The backend every install talks to unless the owner saves their own address.
@@ -543,8 +543,6 @@ async function request(path, options = {}) {
   }
 
   // Identifies this install, so only this phone can collect the pictures it made.
-  // Re-resolved each call so a recovery key set mid-session takes effect.
-  deviceId = await getDeviceId();
   if (deviceId) {
     headers['X-Device-Id'] = deviceId;
   }
@@ -649,7 +647,7 @@ export const api = {
     if (accessKey) {
       headers['X-Access-Key'] = accessKey;
     }
-    const uploadDeviceId = (deviceId = await getDeviceId());
+    const uploadDeviceId = deviceId || (await getDeviceId());
     if (uploadDeviceId) {
       headers['X-Device-Id'] = uploadDeviceId;
     }
@@ -675,7 +673,6 @@ export const api = {
     if (accessKey) {
       headers['X-Access-Key'] = accessKey;
     }
-    deviceId = await getDeviceId();
     if (deviceId) {
       headers['X-Device-Id'] = deviceId;
     }
@@ -746,9 +743,8 @@ export const api = {
     if (accessKey) {
       parts.push(`key=${encodeURIComponent(accessKey)}`);
     }
-    const id = deviceId || deviceIdIfLoaded();
-    if (id) {
-      parts.push(`device=${encodeURIComponent(id)}`);
+    if (deviceId) {
+      parts.push(`device=${encodeURIComponent(deviceId)}`);
     }
     return parts.length ? `${url}?${parts.join('&')}` : url;
   },

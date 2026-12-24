@@ -316,6 +316,7 @@ global.fetch = async () => {
 
 const localGallery = require(path.join(ROOT, 'src/services/localGallery.js'));
 const gallerySource = require(path.join(ROOT, 'src/services/gallerySource.js'));
+const backupFormat = require(path.join(ROOT, 'src/services/backupFormat.js'));
 
 // --- assertion helpers ----------------------------------------------------
 let failures = 0;
@@ -580,11 +581,80 @@ async function checkSource() {
   check('the notice no longer mentions a server', !/server/i.test(gallerySource.NOTICE_TEXT), gallerySource.NOTICE_TEXT);
 }
 
+// --- 5: gallery backup file --------------------------------------------------
+async function checkBackup() {
+  console.log('\nGallery backup file');
+  resetDevice();
+  storage.clear();
+
+  await localGallery.saveLocalImage({
+    bytes: 'aGVsbG8=',
+    filename: 'one.png',
+    meta: { prompt: 'first prompt' },
+  });
+  await localGallery.saveLocalImage({
+    bytes: 'd29ybGQ=',
+    filename: 'two.png',
+    meta: { prompt: 'second prompt' },
+  });
+
+  const list = await localGallery.listLocalImages();
+  const collected = [];
+  for (const item of list) {
+    const data = await localGallery.readLocalImageData(item.filename);
+    if (data && data.ok) {
+      collected.push(data);
+    }
+  }
+  check(
+    'readLocalImageData returns base64 for every image',
+    collected.length === 2,
+    String(collected.length)
+  );
+
+  const doc = backupFormat.buildBackupDoc(collected);
+  const parsed = backupFormat.parseBackupDoc(JSON.stringify(doc));
+  check('a built backup parses back with every image', parsed.ok === true && parsed.images.length === 2);
+  check('parse rejects non-backup JSON', backupFormat.parseBackupDoc('{"a":1}').ok === false);
+  check('parse rejects invalid JSON', backupFormat.parseBackupDoc('not json at all').ok === false);
+  check('parse rejects a wrong app tag', backupFormat.parseBackupDoc('{"app":"other","version":1,"images":[]}').ok === false);
+
+  for (const item of list) {
+    await localGallery.deleteLocalImage(item.filename);
+  }
+  check('the store is empty before restore', (await localGallery.listLocalImages()).length === 0);
+
+  const restored = await backupFormat.restoreBackupImages(parsed.images);
+  const after = await localGallery.listLocalImages();
+  check(
+    'restoreBackupImages brings every image back',
+    restored.restored === 2 && restored.failed === 0 && after.length === 2,
+    JSON.stringify(restored)
+  );
+  const meta = await localGallery.getLocalImage('one.png');
+  check(
+    'a restored image keeps its metadata',
+    !!(meta && meta.meta && meta.meta.prompt === 'first prompt')
+  );
+
+  check('never backed up counts as due', backupFormat.backupIsDue(null) === true);
+  check('a backup from today is not due', backupFormat.backupIsDue(Date.now()) === false);
+  check(
+    'a backup older than the interval is due',
+    backupFormat.backupIsDue(Date.now() - (backupFormat.BACKUP_INTERVAL_DAYS + 1) * 86400000) === true
+  );
+  await backupFormat.markBackupDone(123456789);
+  check('markBackupDone persists the timestamp', (await backupFormat.lastBackupAt()) === 123456789);
+  check('describeBackupAge says Today', backupFormat.describeBackupAge(Date.now()) === 'Today');
+  check('describeBackupAge says Never', backupFormat.describeBackupAge(null) === 'Never');
+}
+
 (async () => {
   try {
     await checkStore();
     await checkImport();
     await checkSource();
+    await checkBackup();
 
   // The gallery is the phone's own store, always. The server choice is gone.
 const sourceService = require(path.join(ROOT, 'src/services/gallerySource.js'));
