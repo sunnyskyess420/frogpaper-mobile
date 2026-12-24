@@ -18,8 +18,8 @@
 // dice, the build puzzle piece and the star. Every tab has an
 // accessibility label so screen readers do not have to read the glyph
 // aloud.
-import React from 'react';
-import { Text } from 'react-native';
+import React, { useEffect } from 'react';
+import { Platform, Text } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { colors, useTheme } from '../theme';
@@ -145,10 +145,39 @@ function TabsNavigator() {
   );
 }
 
+// The native-stack web header draws its back chevron from a native asset
+// that does not exist on the web platform - the button renders as an empty,
+// invisible 30px box. A tiny stylesheet puts a themed "‹" glyph back.
+function WebBackGlyph() {
+  useTheme();
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') {
+      return undefined;
+    }
+    let styleEl = document.getElementById('frogpaper-web-back');
+    if (!styleEl) {
+      styleEl = document.createElement('style');
+      styleEl.id = 'frogpaper-web-back';
+      document.head.appendChild(styleEl);
+    }
+    styleEl.textContent = [
+      'a[aria-label$=", back"]{display:flex;align-items:center;justify-content:center;color:' +
+        colors.text +
+        ' !important;}',
+      'a[aria-label$=", back"]>div{display:none;}',
+      'a[aria-label$=", back"]::before{content:"\\2039";font-size:30px;line-height:1;font-weight:700;}',
+    ].join('\n');
+    return undefined;
+  }, [colors.text]);
+  return null;
+}
+
 export default function AppNavigator() {
   useTheme();
   return (
-    <Stack.Navigator
+    <>
+      <WebBackGlyph />
+      <Stack.Navigator
       initialRouteName="Tabs"
       screenOptions={headerOptions()}
     >
@@ -167,5 +196,6 @@ export default function AppNavigator() {
       <Stack.Screen name="Detail" component={DetailScreen} options={{ title: 'Detail' }} />
       <Stack.Screen name="History" component={HistoryScreen} options={{ title: 'Prompt history' }} />
     </Stack.Navigator>
+    </>
   );
 }
