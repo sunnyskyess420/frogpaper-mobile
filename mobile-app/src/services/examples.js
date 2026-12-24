@@ -5,10 +5,10 @@
 import { Asset } from 'expo-asset';
 
 export const EXAMPLES = [
-  { id: 'sample-1', asset: require('../../assets/examples/forest.jpg') },
-  { id: 'sample-2', asset: require('../../assets/examples/synth.jpg') },
-  { id: 'sample-3', asset: require('../../assets/examples/zen.jpg') },
-  { id: 'sample-4', asset: require('../../assets/examples/mountain.jpg') },
+  { id: 'sample-1', asset: require('../../assets/examples/sample-1.jpg') },
+  { id: 'sample-2', asset: require('../../assets/examples/sample-2.jpg') },
+  { id: 'sample-3', asset: require('../../assets/examples/sample-3.jpg') },
+  { id: 'sample-4', asset: require('../../assets/examples/sample-4.jpg') },
 ];
 
 // Resolves a bundled asset to a file/URL the gallery store can read.
