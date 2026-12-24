@@ -26,7 +26,7 @@ import {
 } from '../services/wallpaperRotation';
 import { describeQueueRun, listQueue, processQueue } from '../services/generationQueue';
 import { getGallerySource, PHONE as PHONE_SOURCE } from '../services/gallerySource';
-import { localImageCount, saveLocalImage } from '../services/localGallery';
+import { listLocalImages, localImageCount, saveLocalImage } from '../services/localGallery';
 import { EXAMPLES, exampleUri } from '../services/examples';
 import { colors, radii, spacing, themedStyles, useTheme } from '../theme';
 import { refreshUpdateIfStale } from '../services/updateState';
@@ -75,6 +75,9 @@ export default function HomeScreen() {
   // while the gallery is empty. Null means unknown (server gallery or error).
   const [galleryCount, setGalleryCount] = useState(null);
   const [exampleUrls, setExampleUrls] = useState({});
+  // Which bundled examples already live in the gallery (id -> true). The card
+  // stays up until all four are collected or real wallpapers arrive.
+  const [exampleSaved, setExampleSaved] = useState({});
   const [savingExample, setSavingExample] = useState(null);
   const [exampleNotice, setExampleNotice] = useState(null);
   // Guards the merged wallpaper rotation so it can only fire once per app
@@ -129,15 +132,25 @@ export default function HomeScreen() {
       if (source !== PHONE_SOURCE) {
         setPhoneGallerySub(null);
         setGalleryCount(null);
+        setExampleSaved({});
         return;
       }
       const count = await localImageCount();
       const where = Platform.OS === 'web' ? 'in this browser' : 'on this phone';
       setPhoneGallerySub(count === 1 ? `1 wallpaper ${where}` : `${count} wallpapers ${where}`);
       setGalleryCount(count);
+      const images = await listLocalImages().catch(() => []);
+      const saved = {};
+      for (const example of EXAMPLES) {
+        if (images.some((img) => img && img.filename === `${example.id}.jpg`)) {
+          saved[example.id] = true;
+        }
+      }
+      setExampleSaved(saved);
     } catch (error) {
       setPhoneGallerySub('Your saved wallpapers');
       setGalleryCount(null);
+      setExampleSaved({});
     }
   }, []);
 
@@ -163,7 +176,7 @@ export default function HomeScreen() {
   // gallery exactly like a generated wallpaper, then refreshes the count.
   const saveExample = useCallback(
     async (example) => {
-      if (savingExample !== null) {
+      if (savingExample !== null || exampleSaved[example.id]) {
         return;
       }
       setSavingExample(example.id);
@@ -189,7 +202,7 @@ export default function HomeScreen() {
         setSavingExample(null);
       }
     },
-    [savingExample, exampleUrls, refreshGallerySub]
+    [savingExample, exampleSaved, exampleUrls, refreshGallerySub]
   );
 
   // Runs the queue once per app open, best-effort and quiet like the
@@ -463,6 +476,15 @@ export default function HomeScreen() {
       : []),
   ];
 
+  // The example card stays up while the gallery holds nothing but unsaved
+  // examples - so tapping one no longer hides the other three. It disappears
+  // for good once every sample is collected or any real wallpaper arrives.
+  const savedExampleCount = Object.keys(exampleSaved).length;
+  const showExamples =
+    galleryCount !== null &&
+    savedExampleCount < EXAMPLES.length &&
+    galleryCount === savedExampleCount;
+
   return (
     <ScrollView
       style={styles.screen}
@@ -523,11 +545,13 @@ export default function HomeScreen() {
         )}
       </View>
 
-      {galleryCount === 0 && (
+      {showExamples && (
         <View style={styles.exampleCard}>
           <Text style={styles.exampleTitle}>Try an example</Text>
           <Text style={styles.exampleSub}>
-            Tap a sample to save it to your gallery - no generating needed.
+            {savedExampleCount > 0
+              ? `${savedExampleCount} of ${EXAMPLES.length} saved - tap another to collect it.`
+              : 'Tap a sample to save it to your gallery - no generating needed.'}
           </Text>
           <View style={styles.exampleRow}>
             {EXAMPLES.map((example) => (
@@ -535,9 +559,11 @@ export default function HomeScreen() {
                 key={example.id}
                 style={styles.exampleThumbWrap}
                 onPress={() => saveExample(example)}
-                disabled={savingExample !== null}
+                disabled={savingExample !== null || exampleSaved[example.id] !== undefined}
                 accessibilityRole="button"
-                accessibilityLabel="Save example wallpaper"
+                accessibilityLabel={
+                  exampleSaved[example.id] ? 'Example already in gallery' : 'Save example wallpaper'
+                }
               >
                 {exampleUrls[example.id] ? (
                   <Image
@@ -548,11 +574,15 @@ export default function HomeScreen() {
                 ) : (
                   <View style={[styles.exampleThumb, styles.exampleThumbLoading]} />
                 )}
-                {savingExample === example.id && (
+                {savingExample === example.id ? (
                   <View style={styles.exampleThumbOverlay}>
                     <ActivityIndicator color={colors.text} />
                   </View>
-                )}
+                ) : exampleSaved[example.id] ? (
+                  <View style={styles.exampleThumbOverlay}>
+                    <Text style={styles.exampleThumbDone}>{'\u2713'}</Text>
+                  </View>
+                ) : null}
               </Pressable>
             ))}
           </View>
@@ -839,6 +869,11 @@ const styles = themedStyles(() => ({
     backgroundColor: 'rgba(0, 0, 0, 0.35)',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  exampleThumbDone: {
+    color: colors.text,
+    fontSize: 22,
+    fontWeight: '800',
   },
   exampleNotice: {
     color: colors.accent,
