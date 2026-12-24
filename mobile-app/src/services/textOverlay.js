@@ -7,8 +7,10 @@
 // The sheet itself is components/TextOverlaySheet.js; this module holds the
 // pure helpers (naming, position list, request shaping) plus the orchestration
 // so the check script can drive it without a device.
+import { Platform } from 'react-native';
 import api from './api';
 import { saveLocalImage, SOURCE_PHONE } from './localGallery';
+import { downloadBase64Image } from './webDownload';
 import { recordError } from './errorLog';
 
 export const OVERLAY_DEFAULT_TEXT = 'Made With FrogPaper';
@@ -162,6 +164,19 @@ export async function applyTextOverlay({
     const name = uniqueOverlayName(existingNames, filename, mime);
     const carried = meta && typeof meta === 'object' ? { ...meta } : {};
     carried.overlayText = cleaned;
+    // Web has no local gallery - the styled copy goes straight to the
+    // browser's downloads folder instead.
+    if (Platform.OS === 'web') {
+      const downloaded = downloadBase64Image({
+        data,
+        mime,
+        filename: name,
+      });
+      if (!downloaded) {
+        return { ok: false, message: 'Could not start the download on this browser.' };
+      }
+      return { ok: true, filename: name, message: `Downloaded as ${name}.` };
+    }
     const saved = await saveLocalImage({
       bytes: data,
       filename: name,

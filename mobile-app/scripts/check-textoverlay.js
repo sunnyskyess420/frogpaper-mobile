@@ -69,6 +69,7 @@ const mocks = {
   // HSV math can be checked headlessly.
   'react-native': {
     PanResponder: { create: () => ({ panHandlers: {} }) },
+    Platform: { OS: 'android' },
     StyleSheet: { create: (s) => s },
     View: function View() {
       return null;
