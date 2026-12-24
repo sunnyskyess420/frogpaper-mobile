@@ -18,6 +18,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -110,6 +111,13 @@ export default function GalleryScreen() {
   useTheme();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
+  // Two columns is right for a phone; a wide browser window would stretch
+  // each tile to absurd sizes, so web packs more columns in instead.
+  const columns =
+    Platform.OS === 'web'
+      ? Math.max(3, Math.min(8, Math.floor((windowWidth - 64) / 200)))
+      : 2;
   const [images, setImages] = useState([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -1003,11 +1011,12 @@ export default function GalleryScreen() {
   return (
     <View style={styles.screen}>
       <FlatList
+        key={columns}
         ref={listRef}
         data={visible}
         keyExtractor={(item) => item.filename}
         renderItem={renderItem}
-        numColumns={2}
+        numColumns={columns}
         onScroll={(event) =>
           setShowScrollTop(event.nativeEvent.contentOffset.y > 600)
         }

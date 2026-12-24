@@ -63,6 +63,7 @@ const RN = {
   StyleSheet: { create: (sheet) => sheet, flatten: (style) => style, absoluteFillObject: {} },
   Alert: { alert: noop },
   Dimensions: { get: () => ({ width: 400, height: 800 }) },
+  useWindowDimensions: () => ({ width: 400, height: 800, scale: 2, fontScale: 1 }),
   Linking: { openURL: async () => true, canOpenURL: async () => true, addEventListener: () => ({ remove: noop }) },
   Share: { share: async () => ({}) },
   View: host('View'),
