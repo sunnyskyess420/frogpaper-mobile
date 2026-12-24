@@ -26,7 +26,8 @@ import {
 } from '../services/wallpaperRotation';
 import { describeQueueRun, listQueue, processQueue } from '../services/generationQueue';
 import { getGallerySource, PHONE as PHONE_SOURCE } from '../services/gallerySource';
-import { localImageCount } from '../services/localGallery';
+import { localImageCount, saveLocalImage } from '../services/localGallery';
+import { EXAMPLES, exampleUri } from '../services/examples';
 import { colors, radii, spacing, themedStyles, useTheme } from '../theme';
 import { refreshUpdateIfStale } from '../services/updateState';
 import { RELEASES_URL, shouldPromptUpdate } from '../services/updateCheck';
@@ -70,6 +71,12 @@ export default function HomeScreen() {
   // Subtitle for the gallery card. Null means the server wording, which is
   // derived from the health check below.
   const [phoneGallerySub, setPhoneGallerySub] = useState(null);
+  // Local gallery count, used to show the bundled "try an example" row only
+  // while the gallery is empty. Null means unknown (server gallery or error).
+  const [galleryCount, setGalleryCount] = useState(null);
+  const [exampleUrls, setExampleUrls] = useState({});
+  const [savingExample, setSavingExample] = useState(null);
+  const [exampleNotice, setExampleNotice] = useState(null);
   // Guards the merged wallpaper rotation so it can only fire once per app
   // launch, no matter how often the backend check re-runs (pull-to-refresh).
   const rotationRanRef = useRef(false);
@@ -121,15 +128,69 @@ export default function HomeScreen() {
       const source = await getGallerySource();
       if (source !== PHONE_SOURCE) {
         setPhoneGallerySub(null);
+        setGalleryCount(null);
         return;
       }
       const count = await localImageCount();
       const where = Platform.OS === 'web' ? 'in this browser' : 'on this phone';
       setPhoneGallerySub(count === 1 ? `1 wallpaper ${where}` : `${count} wallpapers ${where}`);
+      setGalleryCount(count);
     } catch (error) {
       setPhoneGallerySub('Your saved wallpapers');
+      setGalleryCount(null);
     }
   }, []);
+
+  // Resolve the bundled example images once so the thumbnails can render.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const entries = await Promise.all(
+        EXAMPLES.map(async (example) => [example.id, await exampleUri(example)])
+      );
+      if (!cancelled) {
+        setExampleUrls(
+          Object.fromEntries(entries.filter(([, uri]) => typeof uri === 'string' && uri))
+        );
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Tap-to-save for the bundled examples: writes the image into the local
+  // gallery exactly like a generated wallpaper, then refreshes the count.
+  const saveExample = useCallback(
+    async (example) => {
+      if (savingExample !== null) {
+        return;
+      }
+      setSavingExample(example.id);
+      setExampleNotice(null);
+      try {
+        const uri = exampleUrls[example.id] || (await exampleUri(example));
+        if (!uri) {
+          throw new Error('Could not load that example image.');
+        }
+        const saved = await saveLocalImage({
+          localUri: uri,
+          filename: `${example.id}.jpg`,
+          meta: { source: PHONE_SOURCE, prompt: 'FrogPaper example wallpaper' },
+        });
+        if (!saved || !saved.ok) {
+          throw new Error((saved && saved.message) || "Couldn't save that example.");
+        }
+        setExampleNotice('Saved to your gallery - find it under Browse gallery.');
+        await refreshGallerySub();
+      } catch (err) {
+        setExampleNotice((err && err.message) || 'Could not save that example.');
+      } finally {
+        setSavingExample(null);
+      }
+    },
+    [savingExample, exampleUrls, refreshGallerySub]
+  );
 
   // Runs the queue once per app open, best-effort and quiet like the
   // shuffle-on-open in checkBackend below. Entries the server already refused
@@ -462,6 +523,45 @@ export default function HomeScreen() {
         )}
       </View>
 
+      {galleryCount === 0 && (
+        <View style={styles.exampleCard}>
+          <Text style={styles.exampleTitle}>Try an example</Text>
+          <Text style={styles.exampleSub}>
+            Tap a sample to save it to your gallery - no generating needed.
+          </Text>
+          <View style={styles.exampleRow}>
+            {EXAMPLES.map((example) => (
+              <Pressable
+                key={example.id}
+                style={styles.exampleThumbWrap}
+                onPress={() => saveExample(example)}
+                disabled={savingExample !== null}
+                accessibilityRole="button"
+                accessibilityLabel="Save example wallpaper"
+              >
+                {exampleUrls[example.id] ? (
+                  <Image
+                    source={{ uri: exampleUrls[example.id] }}
+                    style={styles.exampleThumb}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <View style={[styles.exampleThumb, styles.exampleThumbLoading]} />
+                )}
+                {savingExample === example.id && (
+                  <View style={styles.exampleThumbOverlay}>
+                    <ActivityIndicator color={colors.text} />
+                  </View>
+                )}
+              </Pressable>
+            ))}
+          </View>
+          {exampleNotice !== null && (
+            <Text style={styles.exampleNotice}>{exampleNotice}</Text>
+          )}
+        </View>
+      )}
+
       {queueCount > 0 && (
         <View style={styles.queueCard}>
           <Text style={styles.queueCountText}>
@@ -693,6 +793,57 @@ const styles = themedStyles(() => ({
     color: colors.muted,
     fontSize: 13,
     marginTop: 2,
+  },
+  exampleCard: {
+    backgroundColor: colors.card,
+    borderColor: colors.accentDim,
+    borderWidth: 1,
+    borderRadius: radii.md,
+    padding: spacing.md,
+    marginBottom: spacing.lg,
+  },
+  exampleTitle: {
+    color: colors.text,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  exampleSub: {
+    color: colors.muted,
+    fontSize: 13,
+    marginTop: 2,
+    marginBottom: spacing.sm,
+  },
+  exampleRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  exampleThumbWrap: {
+    flex: 1,
+  },
+  exampleThumb: {
+    width: '100%',
+    aspectRatio: 9 / 16,
+    borderRadius: radii.sm,
+    backgroundColor: colors.control,
+  },
+  exampleThumbLoading: {
+    opacity: 0.4,
+  },
+  exampleThumbOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: radii.sm,
+    backgroundColor: 'rgba(0, 0, 0, 0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  exampleNotice: {
+    color: colors.accent,
+    fontSize: 13,
+    marginTop: spacing.sm,
   },
   dailyCard: {
     flexDirection: 'row',
