@@ -37,6 +37,7 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
+    "build:web": "expo export --platform web && node scripts/prepare-web-dist.mjs"
     "check:sentry": "node scripts/check-sentry.js",
     "check:offline": "node scripts/check-offline.js",
     "check:local-gallery": "node scripts/check-local-gallery.js",
