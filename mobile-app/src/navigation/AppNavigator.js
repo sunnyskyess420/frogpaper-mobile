@@ -41,8 +41,12 @@ import ChatScreen from '../screens/ChatScreen';
 function headerOptions() {
   return {
     headerStyle: { backgroundColor: colors.card },
-    headerTintColor: colors.accent,
-    headerTitleStyle: { fontWeight: '700' },
+    // The back chevron takes the tint colour; accent can be a low-contrast
+    // hue on some themes (Halloween orange on spellbook purple), so the
+    // chrome uses the always-readable text colour instead. Titles keep the
+    // accent via headerTitleStyle below.
+    headerTintColor: colors.text,
+    headerTitleStyle: { fontWeight: '700', color: colors.accent },
     contentStyle: { backgroundColor: colors.bg },
     headerShadowVisible: false,
   };
