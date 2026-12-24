@@ -1007,6 +1007,9 @@ export default function GalleryScreen() {
     const isChecked = selected.has(item.filename);
     const thumb = source === PHONE ? thumbs[item.filename] || null : null;
     const caption = captionMode === 'prompt' && item.prompt ? item.prompt : item.filename;
+    // Visible tag count on the tile - tagging should be discoverable, not
+    // something you only find by long-pressing.
+    const itemTagCount = tagsFor(tagMap, item.filename).length;
     return (
       <Pressable
         style={[styles.cell, selectMode && isChecked && styles.cellSelected]}
@@ -1027,14 +1030,21 @@ export default function GalleryScreen() {
         }}
         delayLongPress={280}
       >
-        <WallpaperImage
-          filename={item.filename}
-          localUri={source === PHONE ? item.uri : null}
-          overrideUri={thumb}
-          style={styles.thumb}
-          resizeMode="cover"
-          preferCache={source !== PHONE && staleList !== null}
-        />
+        <View style={styles.thumbWrap}>
+          <WallpaperImage
+            filename={item.filename}
+            localUri={source === PHONE ? item.uri : null}
+            overrideUri={thumb}
+            style={styles.thumb}
+            resizeMode="cover"
+            preferCache={source !== PHONE && staleList !== null}
+          />
+          {itemTagCount > 0 && (
+            <View style={styles.tagBadge} pointerEvents="none">
+              <Text style={styles.tagBadgeText}>🏷 {itemTagCount}</Text>
+            </View>
+          )}
+        </View>
         {selectMode ? (
           <View style={[styles.checkBadge, isChecked && styles.checkBadgeOn]}>
             <Text style={styles.checkBadgeText}>{isChecked ? '\u2713' : ''}</Text>
@@ -1143,8 +1153,8 @@ export default function GalleryScreen() {
             {tipVisible && (
               <View style={styles.tipCard}>
                 <Text style={styles.tipText}>
-                  Tip: tap {'\u22EF'} on a picture (or long-press it) for more options: set, star,
-                  share, delete.
+                  Tip: tap {'\u22EF'} on a picture (or long-press it) for more options: set,
+                  star, tags, share, delete. The 🏷 badge shows a picture's tags.
                 </Text>
                 <Pressable
                   style={styles.tipButton}
@@ -1425,7 +1435,7 @@ export default function GalleryScreen() {
               </Text>
             </Pressable>
             <Pressable style={styles.sheetRow} onPress={() => runSheetAction('tag')}>
-              <Text style={styles.sheetRowText}>Tag this wallpaper</Text>
+              <Text style={styles.sheetRowText}>🏷 Tags</Text>
             </Pressable>
             <Pressable style={styles.sheetRow} onPress={() => runSheetAction('text')}>
               <Text style={styles.sheetRowText}>Add text</Text>
@@ -2017,6 +2027,9 @@ const styles = themedStyles(() => ({
     borderRadius: radii.md,
     overflow: 'hidden',
   },
+  thumbWrap: {
+    width: '100%',
+  },
   thumb: {
     width: '100%',
     aspectRatio: 0.7,
@@ -2038,6 +2051,21 @@ const styles = themedStyles(() => ({
   },
   starBadgeTextOn: {
     color: colors.warn,
+  },
+  // Bottom-left tag count - shows at a glance which pictures are tagged.
+  tagBadge: {
+    position: 'absolute',
+    bottom: spacing.xs,
+    left: spacing.xs,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    borderRadius: radii.pill,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+  },
+  tagBadgeText: {
+    color: colors.onImage,
+    fontSize: 11,
+    fontWeight: '700',
   },
   // Visible "more" button (top-left of every tile) - same dark pill look as the
   // star badge on the opposite corner.

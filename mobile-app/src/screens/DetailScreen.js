@@ -18,6 +18,7 @@ import {
   Pressable,
   ScrollView,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -31,6 +32,13 @@ import WallpaperImage from '../components/WallpaperImage';
 import ProviderFallbackNotice from '../components/ProviderFallbackNotice';
 import TextOverlaySheet from '../components/TextOverlaySheet';
 import { applyTextOverlay } from '../services/textOverlay';
+import {
+  MAX_TAG_LENGTH,
+  cleanTag,
+  loadTagMap,
+  saveImageTags,
+  tagsFor,
+} from '../services/imageTags';
 import { providerFromFilename, providerLabel } from '../services/providerInfo';
 import { capabilities, setAsWallpaper } from '../services/deviceMedia';
 import { saveWallpaper } from '../services/saveTarget';
@@ -177,6 +185,11 @@ export default function DetailScreen() {
   // The "Add text" sheet and its in-flight render.
   const [textSheetOpen, setTextSheetOpen] = useState(false);
   const [textBusy, setTextBusy] = useState(false);
+  // Tags editor: the same store the Gallery's tag sheet writes to.
+  const [tagSheetOpen, setTagSheetOpen] = useState(false);
+  const [imageTags, setImageTags] = useState([]);
+  const [tagDraft, setTagDraft] = useState('');
+  const [tagBusy, setTagBusy] = useState(false);
   // The gallery long-press sheet can deep-link straight into the overlay
   // sheet; consumed once so a re-render never re-opens it.
   const overlayParamSeen = useRef(false);
@@ -619,6 +632,44 @@ export default function DetailScreen() {
     }
   };
 
+  // ---- Tags -----------------------------------------------------------------
+  // Same tag store the Gallery uses, so a tag added here filters there too.
+  const openTags = async () => {
+    setTagDraft('');
+    try {
+      const map = await loadTagMap();
+      setImageTags(tagsFor(map, filename));
+    } catch (err) {
+      setImageTags([]);
+    }
+    setTagSheetOpen(true);
+  };
+
+  const addTagDraft = () => {
+    const tag = cleanTag(tagDraft);
+    if (!tag) {
+      return;
+    }
+    setImageTags((prev) => (prev.includes(tag) ? prev : [...prev, tag]));
+    setTagDraft('');
+  };
+
+  const saveTags = async () => {
+    if (tagBusy) {
+      return;
+    }
+    setTagBusy(true);
+    try {
+      await saveImageTags(filename, imageTags);
+      setTagSheetOpen(false);
+    } catch (err) {
+      // tags are best-effort - closing anyway beats trapping the user
+      setTagSheetOpen(false);
+    } finally {
+      setTagBusy(false);
+    }
+  };
+
   // "Generate again": hand the prompt this image was made from back to the
   // Generate screen, which fires it once (autoGenerate). The prompt lives in
   // the image's stored metadata; without it nothing is fired - the prompt field
@@ -873,6 +924,9 @@ export default function DetailScreen() {
             >
               <Text style={styles.gridButtonText}>Add text</Text>
             </Pressable>
+            <Pressable style={styles.gridButton} onPress={openTags} accessibilityRole="button">
+              <Text style={styles.gridButtonText}>Tags</Text>
+            </Pressable>
             {/* Only offered for an image the owner just generated AND that has a
                 stored prompt: without one there is nothing to re-run, so the
                 button is hidden rather than offered and then refused. */}
@@ -1023,6 +1077,64 @@ export default function DetailScreen() {
         onApply={doApplyText}
         onClose={() => setTextSheetOpen(false)}
       />
+
+      {/* Tag editor - same store as the Gallery's tag sheet. */}
+      <Modal
+        visible={tagSheetOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setTagSheetOpen(false)}
+      >
+        <Pressable style={styles.tagBackdrop} onPress={() => setTagSheetOpen(false)}>
+          {/* Stop taps inside the card from closing it. */}
+          <Pressable style={styles.tagCard} onPress={() => {}}>
+            <Text style={styles.tagTitle}>Tags</Text>
+            <View style={styles.tagWrap}>
+              {imageTags.length === 0 ? (
+                <Text style={styles.tagEmpty}>No tags yet - type one below.</Text>
+              ) : (
+                imageTags.map((tag) => (
+                  <Pressable
+                    key={tag}
+                    style={styles.tagPill}
+                    onPress={() =>
+                      setImageTags((prev) => prev.filter((t) => t !== tag))
+                    }
+                    accessibilityLabel={`Remove tag ${tag}`}
+                  >
+                    <Text style={styles.tagPillText}>{tag + ' \u00d7'}</Text>
+                  </Pressable>
+                ))
+              )}
+            </View>
+            <View style={styles.tagInputRow}>
+              <TextInput
+                style={styles.tagInput}
+                value={tagDraft}
+                onChangeText={setTagDraft}
+                placeholder="Add a tag, e.g. night"
+                placeholderTextColor={colors.muted}
+                autoCapitalize="none"
+                autoCorrect={false}
+                maxLength={MAX_TAG_LENGTH}
+                returnKeyType="done"
+                onSubmitEditing={addTagDraft}
+              />
+              <Pressable style={styles.tagAddButton} onPress={addTagDraft}>
+                <Text style={styles.tagAddText}>Add</Text>
+              </Pressable>
+            </View>
+            <Pressable
+              style={styles.tagDone}
+              onPress={saveTags}
+              disabled={tagBusy}
+              accessibilityRole="button"
+            >
+              <Text style={styles.tagDoneText}>{tagBusy ? 'Saving…' : 'Done'}</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       <Modal
         visible={viewerVisible}
@@ -1307,6 +1419,88 @@ const styles = themedStyles(() => ({
     fontSize: 15,
     fontWeight: '700',
     textAlign: 'center',
+  },
+  // Tag editor card (mirrors the Gallery's tag sheet look).
+  tagBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    justifyContent: 'center',
+    padding: spacing.lg,
+  },
+  tagCard: {
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radii.lg,
+    padding: spacing.lg,
+  },
+  tagTitle: {
+    color: colors.text,
+    fontSize: 16,
+    fontWeight: '800',
+    marginBottom: spacing.sm,
+  },
+  tagWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+    marginBottom: spacing.sm,
+  },
+  tagEmpty: {
+    color: colors.muted,
+    fontSize: 13,
+  },
+  tagPill: {
+    backgroundColor: colors.control,
+    borderColor: colors.controlBorder,
+    borderWidth: 1,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+  },
+  tagPillText: {
+    color: colors.onControl,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  tagInputRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    alignItems: 'center',
+  },
+  tagInput: {
+    flex: 1,
+    backgroundColor: colors.control,
+    borderColor: colors.controlBorder,
+    borderWidth: 1,
+    borderRadius: radii.md,
+    color: colors.text,
+    fontSize: 14,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 9,
+  },
+  tagAddButton: {
+    backgroundColor: colors.accent,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 9,
+  },
+  tagAddText: {
+    color: colors.onAccent,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  tagDone: {
+    marginTop: spacing.md,
+    backgroundColor: colors.accent,
+    borderRadius: radii.md,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  tagDoneText: {
+    color: colors.onAccent,
+    fontSize: 15,
+    fontWeight: '800',
   },
   deleteButton: {
     backgroundColor: colors.dangerStrong,
