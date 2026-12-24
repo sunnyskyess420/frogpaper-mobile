@@ -647,7 +647,7 @@ export default function GalleryScreen() {
         const result = await saveWallpaper(sourceUri(item), item.filename);
         setNotice({ kind: result.ok ? 'ok' : 'error', text: result.message });
       } else if (action === 'share') {
-        const result = await shareWallpaper(sourceUri(item));
+        const result = await shareWallpaper(sourceUri(item), item.filename);
         if (!result.ok) {
           setNotice({ kind: 'error', text: result.message || 'Could not share that image.' });
         }

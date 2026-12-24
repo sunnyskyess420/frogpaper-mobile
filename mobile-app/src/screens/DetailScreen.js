@@ -552,7 +552,8 @@ export default function DetailScreen() {
     setNotice(null);
     try {
       const result = await shareWallpaper(
-        isLocal && localUri ? localUri : api.imageUrl(filename)
+        isLocal && localUri ? localUri : api.imageUrl(filename),
+        filename
       );
       if (!result.ok) {
         setNotice({ kind: 'error', text: result.message || 'Could not share that image.' });
