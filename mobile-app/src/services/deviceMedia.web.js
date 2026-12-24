@@ -32,8 +32,20 @@ function fileNameFrom(url) {
   }
 }
 
-// Accepted for a consistent cross-platform signature; ignored here.
-export async function setAsWallpaper(_remoteUrl, _target = 'home') {
+// Accepted for a consistent cross-platform signature; ignored here. The
+// browser cannot set a wallpaper, but the tap still saves the image so the
+// user can set it from their device settings - matching the message.
+export async function setAsWallpaper(remoteUrl) {
+  try {
+    await saveToDevice(remoteUrl);
+  } catch (err) {
+    // The download failing is the more useful thing to report.
+    return {
+      ok: false,
+      reason: 'error',
+      message: (err && err.message) || 'Could not download the image.',
+    };
+  }
   return {
     ok: false,
     reason: 'unsupported',

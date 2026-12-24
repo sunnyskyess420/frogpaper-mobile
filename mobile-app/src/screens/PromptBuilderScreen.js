@@ -528,29 +528,51 @@ export default function PromptBuilderScreen() {
   // dump), validates it through recipeTransfer, and stores each usable entry
   // with its slots intact.
   const importRecipeFile = async () => {
+    let text = null;
     if (Platform.OS === 'web') {
-      Alert.alert('Import needs the app', 'Pick the recipe .json file on Android.');
-      return;
-    }
-    let picked;
-    try {
-      picked = await DocumentPicker.getDocumentAsync({
-        type: ['application/json', 'text/plain', '*/*'],
-        copyToCacheDirectory: true,
+      // No document picker on web - a hidden file input does the same job.
+      text = await new Promise((resolve) => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = '.json,application/json,text/plain';
+        input.onchange = async () => {
+          const file = input.files && input.files[0];
+          if (!file) {
+            resolve(null);
+            return;
+          }
+          try {
+            resolve(await file.text());
+          } catch (err) {
+            resolve(null);
+          }
+        };
+        input.addEventListener('cancel', () => resolve(null));
+        input.click();
       });
-    } catch (err) {
-      return; // the picker was dismissed or failed - nothing to report
-    }
-    const asset = picked && !picked.canceled ? picked.assets && picked.assets[0] : null;
-    if (!asset || !asset.uri) {
-      return;
-    }
-    let text;
-    try {
-      text = await FileSystem.readAsStringAsync(asset.uri);
-    } catch (err) {
-      Alert.alert('Could not read file', 'The recipe file could not be opened.');
-      return;
+      if (text === null) {
+        return; // dismissed, or the file would not read
+      }
+    } else {
+      let picked;
+      try {
+        picked = await DocumentPicker.getDocumentAsync({
+          type: ['application/json', 'text/plain', '*/*'],
+          copyToCacheDirectory: true,
+        });
+      } catch (err) {
+        return; // the picker was dismissed or failed - nothing to report
+      }
+      const asset = picked && !picked.canceled ? picked.assets && picked.assets[0] : null;
+      if (!asset || !asset.uri) {
+        return;
+      }
+      try {
+        text = await FileSystem.readAsStringAsync(asset.uri);
+      } catch (err) {
+        Alert.alert('Could not read file', 'The recipe file could not be opened.');
+        return;
+      }
     }
     const parsed = parseRecipeFile(text);
     if (!parsed.ok) {

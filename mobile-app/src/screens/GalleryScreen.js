@@ -660,19 +660,47 @@ export default function GalleryScreen() {
   };
 
   const pickAndUpload = async () => {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (permission && permission.granted === false) {
-      setError({ text: 'Photo library permission is required to upload.', offline: false });
-      return;
+    let asset = null;
+    if (Platform.OS === 'web') {
+      // expo-image-picker has no web implementation - a file input gives the
+      // same { uri, fileName, mimeType } shape the rest of this flow expects.
+      asset = await new Promise((resolve) => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'image/*';
+        input.onchange = () => {
+          const file = input.files && input.files[0];
+          if (!file) {
+            resolve(null);
+            return;
+          }
+          resolve({
+            uri: URL.createObjectURL(file),
+            fileName: file.name || `upload-${Date.now()}.jpg`,
+            mimeType: file.type || 'image/jpeg',
+          });
+        };
+        input.addEventListener('cancel', () => resolve(null));
+        input.click();
+      });
+      if (!asset) {
+        return;
+      }
+    } else {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (permission && permission.granted === false) {
+        setError({ text: 'Photo library permission is required to upload.', offline: false });
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 1,
+      });
+      if (result.canceled || !result.assets || result.assets.length === 0) {
+        return;
+      }
+      asset = result.assets[0];
     }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      quality: 1,
-    });
-    if (result.canceled || !result.assets || result.assets.length === 0) {
-      return;
-    }
-    const asset = result.assets[0];
     setUploading(true);
     setError(null);
     try {
