@@ -61,3 +61,35 @@ export function loadChristmasPack() {
 export function saveChristmasPack(value) {
   return saveBool(CHRISTMAS_PACK_KEY, !!value);
 }
+
+// Generate-screen "More options" persistence: the size preset and the Avoid
+// text (including whatever the quick-negative chips appended) are remembered
+// so the next generation starts from the last-used settings. They only change
+// when the user changes them.
+export const GENERATE_PRESET_KEY = '@frogpaper/generatePresetId';
+export const GENERATE_NEGATIVE_KEY = '@frogpaper/generateNegative';
+
+export async function loadGeneratePrefs() {
+  try {
+    const [presetId, negative] = await Promise.all([
+      AsyncStorage.getItem(GENERATE_PRESET_KEY),
+      AsyncStorage.getItem(GENERATE_NEGATIVE_KEY),
+    ]);
+    return { presetId, negative };
+  } catch (err) {
+    return { presetId: null, negative: null };
+  }
+}
+
+export async function saveGeneratePrefs({ presetId, negative } = {}) {
+  try {
+    if (presetId) {
+      await AsyncStorage.setItem(GENERATE_PRESET_KEY, presetId);
+    }
+    if (typeof negative === 'string') {
+      await AsyncStorage.setItem(GENERATE_NEGATIVE_KEY, negative);
+    }
+  } catch (err) {
+    // best-effort - the settings already applied on screen
+  }
+}
