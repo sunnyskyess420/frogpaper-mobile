@@ -85,15 +85,21 @@ function TabsNavigator() {
         ...headerOptions(),
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.muted,
+        // The sidebar highlights the active tab with a background fill. Use a
+        // recessed card tone, not the accent itself: the icon and label are
+        // already accent coloured, so an accent fill would hide them.
+        tabBarActiveBackgroundColor: colors.cardAlt,
         // On a wide browser window the tabs become a real left sidebar.
         // bottom-tabs lays the sidebar out itself (stacked items, width,
         // borders, insets), so the scene and its header sit beside it with
-        // no absolute overlay and no manual content padding.
+        // no absolute overlay and no manual content padding. Its default
+        // width is 360px; 220px keeps room for the screen on a 768px window.
         tabBarPosition: isDesktop ? 'left' : 'bottom',
         tabBarStyle: {
           backgroundColor: colors.card,
           borderTopColor: colors.border,
           borderTopWidth: isDesktop ? 0 : 1,
+          ...(isDesktop ? { width: 220, minWidth: 220 } : {}),
         },
         tabBarLabelStyle: {
           fontSize: 11,

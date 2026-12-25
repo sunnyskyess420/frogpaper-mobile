@@ -1329,7 +1329,13 @@ export default function GenerateScreen() {
         </View>
         </View>
         {isDesktop && (
-          <View style={styles.sidePanel}>
+          <View
+            style={[
+              styles.sidePanel,
+              width < 1200 && styles.sidePanelMedium,
+              width < 900 && styles.sidePanelNarrow,
+            ]}
+          >
             <Text style={styles.sidePanelTitle}>More options</Text>
             {moreOptionsContent}
           </View>
@@ -1430,6 +1436,12 @@ const styles = themedStyles(() => ({
     borderWidth: 1,
     borderRadius: radii.md,
     padding: spacing.md,
+  },
+  sidePanelMedium: {
+    width: 280,
+  },
+  sidePanelNarrow: {
+    width: 200,
   },
   sidePanelTitle: {
     color: colors.text,

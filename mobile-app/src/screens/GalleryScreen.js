@@ -121,10 +121,10 @@ export default function GalleryScreen() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
-  // Desktop web shows a 200px tab sidebar beside the grid, so the columns
+  // Desktop web shows a 220px tab sidebar beside the grid, so the columns
   // are computed from the width the grid really gets.
   const isDesktop = Platform.OS === 'web' && windowWidth >= 768;
-  const effectiveWidth = isDesktop ? Math.max(320, windowWidth - 200) : windowWidth;
+  const effectiveWidth = isDesktop ? Math.max(320, windowWidth - 220) : windowWidth;
   // Two columns is right for a phone; a wide browser window would stretch
   // each tile to absurd sizes, so web packs more columns in instead.
   const columns =

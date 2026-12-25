@@ -1358,7 +1358,7 @@ const styles = themedStyles(() => ({
   },
   actionCardDesktop: {
     flex: 1,
-    minWidth: 280,
+    minWidth: 240,
   },
   actionCardHover: {
     borderColor: colors.accent,
