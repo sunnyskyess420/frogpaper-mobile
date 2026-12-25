@@ -22,6 +22,7 @@ import React, { useEffect } from 'react';
 import { Platform, Text } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { useWindowDimensions } from 'react-native-safe-area-context';
 import { colors, useTheme } from '../theme';
 import GalleryScreen from '../screens/GalleryScreen';
 import GenerateScreen from '../screens/GenerateScreen';
@@ -76,6 +77,8 @@ function TabGlyph({ children, focused }) {
 
 function TabsNavigator() {
   useTheme();
+  const { width } = useWindowDimensions();
+  const isDesktop = Platform.OS === 'web' && width >= 768;
   return (
     <Tabs.Navigator
       initialRouteName="Home"
@@ -87,11 +90,27 @@ function TabsNavigator() {
           backgroundColor: colors.card,
           borderTopColor: colors.border,
           borderTopWidth: 1,
+          // Desktop: style as left sidebar instead of bottom bar
+          ...(isDesktop
+            ? {
+                position: 'absolute',
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: 200,
+                borderTopWidth: 0,
+                borderRightWidth: 1,
+                borderRightColor: colors.border,
+                height: '100%',
+              }
+            : {}),
         },
         tabBarLabelStyle: {
           fontSize: 11,
           fontWeight: '600',
         },
+        // Add left padding to content on desktop so it doesn't sit under sidebar
+        sceneStyle: isDesktop ? { paddingLeft: 200 } : {},
         headerTitle: route.name === 'Home' ? 'FrogPaper' : undefined,
       })}
     >
