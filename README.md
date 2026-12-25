@@ -48,6 +48,22 @@ thing you came for:
   now matches the current screen, including the pack, Check prompt and the
   pinned button.
 
+### Desktop layout (web, 768px and wider)
+
+- **Left sidebar** - on a wide browser window the five tabs become a real left
+  sidebar made by the tab navigator itself; the screen and its header sit
+  beside it.
+- **Home** - a compact server status bar, a two-column action grid, and the
+  example card stays available.
+- **Generate** - *More options* (Size, Avoid, Seed) is an always-open side
+  panel beside the prompt. Shortcuts: **Ctrl+Enter** generates, **Ctrl+K**
+  clears the prompt.
+- **Gallery** - more columns (up to 12), computed from the width left after the
+  sidebar.
+- **Hover states** - buttons and gallery tiles get a slight border or colour
+  shift under the mouse pointer.
+- Phones (under 768px) and the native Android app are unchanged.
+
 ### New in 1.18.0
 
 - **Simpler Home screen** - Home shows three cards: Generate a wallpaper, Browse
