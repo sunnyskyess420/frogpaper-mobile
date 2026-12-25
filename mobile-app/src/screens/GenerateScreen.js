@@ -9,6 +9,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
@@ -46,6 +47,7 @@ import WallpaperImage from '../components/WallpaperImage';
 import ProviderFallbackNotice from '../components/ProviderFallbackNotice';
 import ByokHelpModal from '../components/ByokHelpModal';
 import SessionSheet from '../components/SessionSheet';
+import Hoverable from '../components/Hoverable';
 import { loadSelection } from '../services/builderMemory';
 import {
   defaultSessionName,
@@ -83,6 +85,10 @@ export default function GenerateScreen() {
   const navigation = useNavigation();
   const route = useRoute();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  // Wide browser windows move More options into an always-open side panel
+  // and add keyboard shortcuts. Phones keep the collapsible row.
+  const isDesktop = Platform.OS === 'web' && width >= 768;
   const [prompt, setPrompt] = useState('');
   const [negative, setNegative] = useState('');
   const [presetId, setPresetId] = useState('phone');
@@ -651,6 +657,29 @@ export default function GenerateScreen() {
   // Keep the handoff effect pointed at the latest closure.
   generateRef.current = generate;
 
+  // Desktop web keyboard shortcuts: Ctrl+Enter generates, Ctrl+K clears the
+  // prompt. The listener only exists on web, where a physical keyboard is.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') {
+      return undefined;
+    }
+    const onKeyDown = (event) => {
+      if (!(event.ctrlKey || event.metaKey)) {
+        return;
+      }
+      const key = (event.key || '').toLowerCase();
+      if (key === 'enter') {
+        event.preventDefault();
+        generateRef.current?.();
+      } else if (key === 'k') {
+        event.preventDefault();
+        setPrompt('');
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   const cancelGeneration = () => {
     cancelledRef.current = true;
     if (abortController) {
@@ -713,6 +742,128 @@ export default function GenerateScreen() {
     }
   };
 
+  // More options content is shared: a collapsible block on a phone and an
+  // always-open side panel on a wide desktop browser.
+  const moreOptionsContent = (
+    <>
+    <Text style={styles.sectionLabel}>Size</Text>
+    <View style={styles.presets}>
+      {SIZE_PRESETS.map((item) => (
+        <Pressable
+          key={item.id}
+          onPress={() => setPresetId(item.id)}
+          style={[styles.presetChip, presetId === item.id && styles.presetChipActive]}
+        >
+          <Text
+            style={[styles.presetText, presetId === item.id && styles.presetTextActive]}
+          >
+            {item.label}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+
+    <Text style={styles.sectionLabel}>Avoid (optional)</Text>
+    {negativeNotice !== null && (
+      <Text style={styles.negativeNotice}>{negativeNotice}</Text>
+    )}
+    <TextInput
+      style={styles.negativeInput}
+      maxLength={2200}
+      value={negative}
+      onChangeText={(text) => {
+        setNegative(text);
+        // The owner has taken over the field - the "filled from Build"
+        // note has served its purpose.
+        setNegativeNotice(null);
+        setPresetNotice(null);
+      }}
+      placeholder="Things to avoid, e.g. text, watermark, people"
+      placeholderTextColor={colors.muted}
+    />
+
+    {/* Quick negatives: one tap appends a preset's terms to whatever is
+        already here. Appending only ever adds - the field is cleared
+        only by the explicit "None (Custom Only)" chip below. */}
+    {QUICK_NEGATIVES.length > 0 && (
+      <>
+        <Text style={styles.quickNegativesLabel}>Quick negatives</Text>
+        <View style={styles.quickNegatives}>
+          {QUICK_NEGATIVES.map((item) => (
+            <Pressable
+              key={item.id}
+              style={styles.presetChip}
+              onPress={() => applyNegativePreset(item)}
+              accessibilityRole="button"
+              accessibilityLabel={`Add preset: ${item.label}`}
+              accessibilityHint={item.description || undefined}
+            >
+              <Text style={styles.presetText}>{item.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {presetNotice !== null && (
+          <Text style={styles.presetNotice}>{presetNotice}</Text>
+        )}
+      </>
+    )}
+
+    <Text style={styles.negativeHint}>
+      Soft guidance only - the AI model does not support strict negative prompts.
+    </Text>
+
+    {/* Smart negatives: the desktop's trigger-word guardrails. The
+        switch never edits the Avoid field - the matched terms are
+        merged in at generate time and shown here as a preview. */}
+    <View style={styles.smartRow}>
+      <Pressable
+        style={[styles.presetChip, smartNegatives && styles.presetChipActive]}
+        onPress={toggleSmartNegatives}
+        accessibilityRole="button"
+        accessibilityState={{ selected: smartNegatives }}
+        accessibilityLabel="Smart negatives"
+      >
+        <Text style={[styles.presetText, smartNegatives && styles.presetTextActive]}>
+          Smart negatives: {smartNegatives ? 'On' : 'Off'}
+        </Text>
+      </Pressable>
+    </View>
+    <Text style={styles.negativeHint}>
+      Words in the prompt like "space" or "forest" automatically avoid the things
+      that usually wreck them.
+    </Text>
+    {smartNegatives && smartPreview.length > 0 && (
+      <Text style={styles.smartAdds} numberOfLines={2}>
+        Adds: {smartPreview.join(', ')}
+      </Text>
+    )}
+
+    <Text style={styles.sectionLabel}>Seed (optional)</Text>
+    <View style={styles.seedRow}>
+      <TextInput
+        style={styles.seedInput}
+        placeholder="Random if empty"
+        placeholderTextColor={colors.muted}
+        value={seedInput}
+        onChangeText={setSeedInput}
+        keyboardType="number-pad"
+        maxLength={9}
+      />
+      {lastSeed !== null && (
+        <Pressable
+          onPress={() => setSeedInput(String(lastSeed))}
+          style={styles.seedChipButton}
+        >
+          <Text style={styles.seedChipText}>Reuse: {lastSeed}</Text>
+        </Pressable>
+      )}
+    </View>
+    <Text style={styles.seedHint}>
+      Same seed + same prompt = same image. Leave empty for random.
+    </Text>
+    </>
+  );
+
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -721,11 +872,14 @@ export default function GenerateScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.content,
+          isDesktop && styles.contentDesktop,
           // End the scroll clear of the pinned action bar measured below.
           { paddingBottom: barHeight + spacing.lg },
         ]}
         keyboardShouldPersistTaps="handled"
       >
+        <View style={[styles.page, isDesktop && styles.pageDesktop]}>
+        <View style={[styles.mainColumn, isDesktop && styles.mainColumnDesktop]}>
         <Text style={styles.sectionLabel}>Describe your wallpaper</Text>
         <TextInput
           style={styles.input}
@@ -736,7 +890,12 @@ export default function GenerateScreen() {
           placeholder="e.g. A serene frog pond at dusk, pastel colors"
           placeholderTextColor={colors.muted}
         />
-        <Text style={styles.charCount}>{prompt.length}/600</Text>
+        <View style={styles.inputMetaRow}>
+          {isDesktop && (
+            <Text style={styles.shortcutHint}>Ctrl+Enter generate · Ctrl+K clear</Text>
+          )}
+          <Text style={styles.charCount}>{prompt.length}/600</Text>
+        </View>
 
         <Pressable
           style={styles.buildRow}
@@ -885,141 +1044,28 @@ export default function GenerateScreen() {
           <Text style={styles.engineNotice}>{engineNotice}</Text>
         )}
 
-        {/* Size, Avoid and Seed used to push the action below the fold, so they
-            now live behind one collapsed row that states what is set. */}
-        <Pressable
-          style={styles.moreToggle}
-          onPress={() => setMoreOpen((open) => !open)}
-        >
-          <View style={styles.moreToggleText}>
-            <Text style={styles.moreToggleTitle}>More options</Text>
-            {!moreOpen && (
-              <Text style={styles.moreSummary} numberOfLines={1}>
-                {moreSummary}
-              </Text>
-            )}
-          </View>
-          <Text style={styles.moreChevron}>{moreOpen ? '▾' : '▸'}</Text>
-        </Pressable>
-
-        {moreOpen && (
-          <View style={styles.moreBody}>
-            <Text style={styles.sectionLabel}>Size</Text>
-            <View style={styles.presets}>
-              {SIZE_PRESETS.map((item) => (
-                <Pressable
-                  key={item.id}
-                  onPress={() => setPresetId(item.id)}
-                  style={[styles.presetChip, presetId === item.id && styles.presetChipActive]}
-                >
-                  <Text
-                    style={[styles.presetText, presetId === item.id && styles.presetTextActive]}
-                  >
-                    {item.label}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-
-            <Text style={styles.sectionLabel}>Avoid (optional)</Text>
-            {negativeNotice !== null && (
-              <Text style={styles.negativeNotice}>{negativeNotice}</Text>
-            )}
-            <TextInput
-              style={styles.negativeInput}
-              maxLength={2200}
-              value={negative}
-              onChangeText={(text) => {
-                setNegative(text);
-                // The owner has taken over the field - the "filled from Build"
-                // note has served its purpose.
-                setNegativeNotice(null);
-                setPresetNotice(null);
-              }}
-              placeholder="Things to avoid, e.g. text, watermark, people"
-              placeholderTextColor={colors.muted}
-            />
-
-            {/* Quick negatives: one tap appends a preset's terms to whatever is
-                already here. Appending only ever adds - the field is cleared
-                only by the explicit "None (Custom Only)" chip below. */}
-            {QUICK_NEGATIVES.length > 0 && (
-              <>
-                <Text style={styles.quickNegativesLabel}>Quick negatives</Text>
-                <View style={styles.quickNegatives}>
-                  {QUICK_NEGATIVES.map((item) => (
-                    <Pressable
-                      key={item.id}
-                      style={styles.presetChip}
-                      onPress={() => applyNegativePreset(item)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Add preset: ${item.label}`}
-                      accessibilityHint={item.description || undefined}
-                    >
-                      <Text style={styles.presetText}>{item.label}</Text>
-                    </Pressable>
-                  ))}
-                </View>
-                {presetNotice !== null && (
-                  <Text style={styles.presetNotice}>{presetNotice}</Text>
-                )}
-              </>
-            )}
-
-            <Text style={styles.negativeHint}>
-              Soft guidance only - the AI model does not support strict negative prompts.
-            </Text>
-
-            {/* Smart negatives: the desktop's trigger-word guardrails. The
-                switch never edits the Avoid field - the matched terms are
-                merged in at generate time and shown here as a preview. */}
-            <View style={styles.smartRow}>
-              <Pressable
-                style={[styles.presetChip, smartNegatives && styles.presetChipActive]}
-                onPress={toggleSmartNegatives}
-                accessibilityRole="button"
-                accessibilityState={{ selected: smartNegatives }}
-                accessibilityLabel="Smart negatives"
-              >
-                <Text style={[styles.presetText, smartNegatives && styles.presetTextActive]}>
-                  Smart negatives: {smartNegatives ? 'On' : 'Off'}
+        {/* Size, Avoid and Seed used to push the action below the fold, so
+            on a phone they stay behind one collapsed row. On a wide desktop
+            browser they are always open in the side panel beside the prompt. */}
+        {!isDesktop && (
+          <Pressable
+            style={styles.moreToggle}
+            onPress={() => setMoreOpen((open) => !open)}
+          >
+            <View style={styles.moreToggleText}>
+              <Text style={styles.moreToggleTitle}>More options</Text>
+              {!moreOpen && (
+                <Text style={styles.moreSummary} numberOfLines={1}>
+                  {moreSummary}
                 </Text>
-              </Pressable>
-            </View>
-            <Text style={styles.negativeHint}>
-              Words in the prompt like "space" or "forest" automatically avoid the things
-              that usually wreck them.
-            </Text>
-            {smartNegatives && smartPreview.length > 0 && (
-              <Text style={styles.smartAdds} numberOfLines={2}>
-                Adds: {smartPreview.join(', ')}
-              </Text>
-            )}
-
-            <Text style={styles.sectionLabel}>Seed (optional)</Text>
-            <View style={styles.seedRow}>
-              <TextInput
-                style={styles.seedInput}
-                placeholder="Random if empty"
-                placeholderTextColor={colors.muted}
-                value={seedInput}
-                onChangeText={setSeedInput}
-                keyboardType="number-pad"
-                maxLength={9}
-              />
-              {lastSeed !== null && (
-                <Pressable
-                  onPress={() => setSeedInput(String(lastSeed))}
-                  style={styles.seedChipButton}
-                >
-                  <Text style={styles.seedChipText}>Reuse: {lastSeed}</Text>
-                </Pressable>
               )}
             </View>
-            <Text style={styles.seedHint}>
-              Same seed + same prompt = same image. Leave empty for random.
-            </Text>
-          </View>
+            <Text style={styles.moreChevron}>{moreOpen ? '\u25BE' : '\u25B8'}</Text>
+          </Pressable>
+        )}
+
+        {!isDesktop && moreOpen && (
+          <View style={styles.moreBody}>{moreOptionsContent}</View>
         )}
 
         {error !== null && (
@@ -1281,6 +1327,20 @@ export default function GenerateScreen() {
               </Pressable>
             ))}
         </View>
+        </View>
+        {isDesktop && (
+          <View
+            style={[
+              styles.sidePanel,
+              width < 1200 && styles.sidePanelMedium,
+              width < 900 && styles.sidePanelNarrow,
+            ]}
+          >
+            <Text style={styles.sidePanelTitle}>More options</Text>
+            {moreOptionsContent}
+          </View>
+        )}
+        </View>
       </ScrollView>
 
       {/* Pinned to the bottom of the screen (a sibling of the scroll view, so
@@ -1290,7 +1350,8 @@ export default function GenerateScreen() {
         style={[styles.actionBar, { paddingBottom: insets.bottom + spacing.sm }]}
         onLayout={(event) => setBarHeight(event.nativeEvent.layout.height)}
       >
-        <Pressable
+        <Hoverable
+          hoverStyle={styles.generateButtonHover}
           style={[styles.generateButton, loading && styles.generateButtonDisabled]}
           onPress={() => generate()}
           disabled={loading}
@@ -1304,7 +1365,7 @@ export default function GenerateScreen() {
           ) : (
             <Text style={styles.generateButtonText}>Generate wallpaper</Text>
           )}
-        </Pressable>
+        </Hoverable>
 
         {loading && (
           <View style={styles.loadingRow}>
@@ -1352,6 +1413,52 @@ const styles = themedStyles(() => ({
   content: {
     padding: spacing.lg,
   },
+  contentDesktop: {
+    maxWidth: 1200,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  page: {},
+  pageDesktop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.lg,
+  },
+  mainColumn: {},
+  mainColumnDesktop: {
+    flex: 1,
+    minWidth: 0,
+  },
+  sidePanel: {
+    width: 340,
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radii.md,
+    padding: spacing.md,
+  },
+  sidePanelMedium: {
+    width: 280,
+  },
+  sidePanelNarrow: {
+    width: 200,
+  },
+  sidePanelTitle: {
+    color: colors.text,
+    fontSize: 16,
+    fontWeight: '800',
+    marginBottom: spacing.md,
+  },
+  inputMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: spacing.xs,
+  },
+  shortcutHint: {
+    color: colors.muted,
+    fontSize: 12,
+  },
   sectionLabel: {
     color: colors.muted,
     fontSize: 13,
@@ -1375,7 +1482,7 @@ const styles = themedStyles(() => ({
     color: colors.muted,
     fontSize: 12,
     textAlign: 'right',
-    marginTop: spacing.xs,
+    marginLeft: 'auto',
   },
   // Entry point to the Build screen: a full-width outlined row using the
   // control fill so the shape stays visible on the dark background.
@@ -1712,6 +1819,9 @@ const styles = themedStyles(() => ({
     borderRadius: radii.md,
     paddingVertical: 16,
     alignItems: 'center',
+  },
+  generateButtonHover: {
+    opacity: 0.92,
   },
   generateButtonDisabled: {
     opacity: 0.6,

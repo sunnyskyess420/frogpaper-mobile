@@ -16,6 +16,7 @@ import {
   Text,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -62,11 +63,43 @@ function retryAfterText(retryAt, prefix = 'Retrying after ') {
   }
 }
 
+// One Home action card. Keeps TouchableOpacity (not Pressable) because the
+// home checks drive these cards by type. On web it adds a slight border
+// shift under the mouse pointer.
+function ActionCard({ action, style }) {
+  const [hovered, setHovered] = useState(false);
+  const webHover =
+    Platform.OS === 'web'
+      ? {
+          onMouseEnter: () => setHovered(true),
+          onMouseLeave: () => setHovered(false),
+        }
+      : {};
+  return (
+    <TouchableOpacity
+      style={[style, hovered && styles.actionCardHover]}
+      onPress={action.onPress}
+      activeOpacity={0.8}
+      accessibilityRole="button"
+      {...webHover}
+    >
+      <View style={styles.actionLabelRow}>
+        <Text style={styles.actionLabel}>{action.label}</Text>
+      </View>
+      <Text style={styles.actionSub}>{action.sub}</Text>
+    </TouchableOpacity>
+  );
+}
+
 export default function HomeScreen() {
   // Colours live in the themed styles below; this re-renders on a switch.
   useTheme();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  // Wide browser windows get a desktop layout: a compact status bar, a
+  // two-column action grid and a tighter header. Phones are unchanged.
+  const isDesktop = Platform.OS === 'web' && width >= 768;
   const [status, setStatus] = useState({ state: 'checking', info: null });
   // Subtitle for the gallery card. Null means the server wording, which is
   // derived from the health check below.
@@ -597,10 +630,26 @@ export default function HomeScreen() {
     savedExampleCount < EXAMPLES.length &&
     galleryCount === savedExampleCount;
 
+  const actionCards = (
+    <View style={[styles.actionList, isDesktop && styles.actionListDesktop]}>
+      {actions.map((action) => (
+        <ActionCard
+          key={action.label}
+          action={action}
+          style={[styles.actionCard, isDesktop && styles.actionCardDesktop]}
+        />
+      ))}
+    </View>
+  );
+
   return (
     <ScrollView
       style={styles.screen}
-      contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]}
+      contentContainerStyle={[
+        styles.content,
+        isDesktop && styles.contentDesktop,
+        { paddingBottom: insets.bottom + spacing.xl },
+      ]}
       refreshControl={
         <RefreshControl
           refreshing={checking}
@@ -609,18 +658,44 @@ export default function HomeScreen() {
         />
       }
     >
-      <View style={styles.hero}>
+      <View style={[styles.hero, isDesktop && styles.heroDesktop]}>
         <Image
           source={require('../../assets/mascot.png')}
-          style={styles.heroMascot}
+          style={[styles.heroMascot, isDesktop && styles.heroMascotDesktop]}
           resizeMode="contain"
         />
-        <Text style={styles.heroTitle}>FrogPaper</Text>
+        <Text style={[styles.heroTitle, isDesktop && styles.heroTitleDesktop]}>FrogPaper</Text>
         <Text style={styles.heroTagline}>
           {Platform.OS === 'web' ? 'AI wallpaper studio' : 'AI wallpaper studio for your phone'}
         </Text>
       </View>
 
+      {isDesktop ? (
+        <View style={[styles.statusBar, !online && !checking && styles.statusCardOffline]}>
+          {checking ? (
+            <ActivityIndicator color={colors.accent} size="small" />
+          ) : (
+            <View style={[styles.dot, online ? styles.dotOnline : styles.dotOffline]} />
+          )}
+          <Text style={styles.statusBarText} numberOfLines={1}>
+            {checking
+              ? 'Waking the server...'
+              : online
+                ? `Server is awake - ${onlineDetail}`
+                : 'Server is napping - could not reach the server.'}
+          </Text>
+          {!checking && !online && (
+            <Pressable
+              style={styles.retryButtonInline}
+              onPress={checkBackend}
+              accessibilityRole="button"
+              accessibilityLabel="Try again"
+            >
+              <Text style={styles.retryButtonText}>Try again</Text>
+            </Pressable>
+          )}
+        </View>
+      ) : (
       <View style={[styles.statusCard, !online && styles.statusCardOffline]}>
         {checking ? (
           <>
@@ -656,6 +731,9 @@ export default function HomeScreen() {
           </>
         )}
       </View>
+      )}
+
+      {isDesktop && actionCards}
 
       {showExamples && (
         <View style={styles.exampleCard}>
@@ -780,21 +858,7 @@ export default function HomeScreen() {
         </View>
       )}
 
-      <View style={styles.actionList}>
-        {actions.map((action) => (
-          <TouchableOpacity
-            key={action.label}
-            style={styles.actionCard}
-            onPress={action.onPress}
-            activeOpacity={0.8}
-          >
-            <View style={styles.actionLabelRow}>
-              <Text style={styles.actionLabel}>{action.label}</Text>
-            </View>
-            <Text style={styles.actionSub}>{action.sub}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
+      {!isDesktop && actionCards}
 
       {/* Pull-to-refresh is a touch gesture - meaningless on web, where the
           backend check re-runs on focus anyway. */}
@@ -936,10 +1000,31 @@ const styles = themedStyles(() => ({
   content: {
     padding: spacing.lg,
   },
+  contentDesktop: {
+    width: '100%',
+    maxWidth: 1100,
+    alignSelf: 'center',
+  },
   hero: {
     alignItems: 'center',
     marginTop: spacing.lg,
     marginBottom: spacing.xl,
+  },
+  heroDesktop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.md,
+    marginTop: spacing.sm,
+    marginBottom: spacing.lg,
+  },
+  heroMascotDesktop: {
+    width: 34,
+    height: 54,
+    marginBottom: 0,
+  },
+  heroTitleDesktop: {
+    fontSize: 26,
   },
   // The frog mascot replaces the old "FP" tile. Fixed box + contain so the
   // tall artwork never distorts.
@@ -947,6 +1032,32 @@ const styles = themedStyles(() => ({
     width: 76,
     height: 120,
     marginBottom: spacing.md,
+  },
+  statusBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    marginBottom: spacing.lg,
+    gap: spacing.sm,
+  },
+  statusBarText: {
+    flex: 1,
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  retryButtonInline: {
+    backgroundColor: colors.control,
+    borderColor: colors.controlBorder,
+    borderWidth: 1,
+    borderRadius: radii.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
   },
   heroTitle: {
     color: colors.text,
@@ -1233,12 +1344,24 @@ const styles = themedStyles(() => ({
   actionList: {
     gap: spacing.md,
   },
+  actionListDesktop: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginBottom: spacing.lg,
+  },
   actionCard: {
     backgroundColor: colors.card,
     borderColor: colors.border,
     borderWidth: 1,
     borderRadius: radii.md,
     padding: spacing.lg,
+  },
+  actionCardDesktop: {
+    flex: 1,
+    minWidth: 240,
+  },
+  actionCardHover: {
+    borderColor: colors.accent,
   },
   actionLabel: {
     color: colors.text,
