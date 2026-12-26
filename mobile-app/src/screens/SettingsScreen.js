@@ -282,7 +282,9 @@ export default function SettingsScreen() {
   const confirmClearErrorLog = useCallback(() => {
     Alert.alert(
       'Clear the error log?',
-      'This removes the recorded errors from this phone. It cannot be undone.',
+      Platform.OS === 'web'
+        ? 'This removes the recorded errors from this browser. It cannot be undone.'
+        : 'This removes the recorded errors from this phone. It cannot be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -684,7 +686,9 @@ export default function SettingsScreen() {
   const confirmClearCache = useCallback(() => {
     Alert.alert(
       'Clear cache?',
-      'Removes the cached copies and thumbnails used to speed the gallery up. The wallpapers on this phone are not touched.',
+      Platform.OS === 'web'
+        ? 'Removes the cached copies and thumbnails used to speed the gallery up. The wallpapers in this browser are not touched.'
+        : 'Removes the cached copies and thumbnails used to speed the gallery up. The wallpapers on this phone are not touched.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -706,7 +710,9 @@ export default function SettingsScreen() {
   const confirmClearImages = () => {
     Alert.alert(
       'Clear saved wallpapers?',
-      'Wallpapers saved on this phone for offline viewing are removed. They stay on the server and come back the next time the gallery loads.',
+      Platform.OS === 'web'
+        ? 'Wallpapers saved in this browser for offline viewing are removed. They stay on the server and come back the next time the gallery loads.'
+        : 'Wallpapers saved on this phone for offline viewing are removed. They stay on the server and come back the next time the gallery loads.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -852,11 +858,13 @@ export default function SettingsScreen() {
   // the device keychain through api.setX() and only reports success when the
   // value can be read back. Clear wipes it from this device only.
 
-  // Message shown under the key inputs when the phone refuses to store a key.
+  // Message shown under the key inputs when the device refuses to store a key.
   // Honest by design: the old code reported success even when the write failed.
   const keyNotStoredNotice = (label) => ({
     kind: 'error',
-    text: `${label} was not stored by this phone. Nothing was saved - try again, and check Settings > Diagnostics > error log if it keeps failing.`,
+    text: `${label} was not stored by ${
+      Platform.OS === 'web' ? 'this browser' : 'this phone'
+    }. Nothing was saved - try again, and check Settings > Diagnostics > error log if it keeps failing.`,
   });
 
   const handleGeminiKeyChange = (text) => {
@@ -876,7 +884,9 @@ export default function SettingsScreen() {
         ? {
             kind: byok.gemini ? 'ok' : 'info',
             text: byok.gemini
-              ? 'Gemini key saved on this phone.'
+              ? Platform.OS === 'web'
+                ? 'Gemini key saved in this browser.'
+                : 'Gemini key saved on this phone.'
               : 'Gemini key cleared.',
           }
         : keyNotStoredNotice('The Gemini key'),
@@ -888,7 +898,9 @@ export default function SettingsScreen() {
           : 'Gemini key cleared'
         : 'Gemini key not saved',
       !result.ok
-        ? 'This phone would not store the key, so nothing was saved. Nothing was sent anywhere.'
+        ? Platform.OS === 'web'
+          ? 'This browser would not store the key, so nothing was saved. Nothing was sent anywhere.'
+          : 'This phone would not store the key, so nothing was saved. Nothing was sent anywhere.'
         : byok.gemini
           ? 'Your Gemini key is now used for every generate request that picks the Gemini provider.'
           : 'Gemini key cleared. The next generate will fall back to the server default.',
@@ -923,7 +935,9 @@ export default function SettingsScreen() {
         ? {
             kind: byok.huggingface ? 'ok' : 'info',
             text: byok.huggingface
-              ? 'Hugging Face token saved on this phone.'
+              ? Platform.OS === 'web'
+                ? 'Hugging Face token saved in this browser.'
+                : 'Hugging Face token saved on this phone.'
               : 'Hugging Face token cleared.',
           }
         : keyNotStoredNotice('The Hugging Face token'),
@@ -935,7 +949,9 @@ export default function SettingsScreen() {
           : 'Hugging Face token cleared'
         : 'Hugging Face token not saved',
       !result.ok
-        ? 'This phone would not store the token, so nothing was saved. Nothing was sent anywhere.'
+        ? Platform.OS === 'web'
+          ? 'This browser would not store the token, so nothing was saved. Nothing was sent anywhere.'
+          : 'This phone would not store the token, so nothing was saved. Nothing was sent anywhere.'
         : byok.huggingface
           ? 'Your Hugging Face token is now used for every generate request that picks the Hugging Face provider.'
           : 'Hugging Face token cleared. The next generate will fall back to the server default.',
@@ -969,7 +985,11 @@ export default function SettingsScreen() {
       byokNotice: result.ok
         ? {
             kind: byok.replicate ? 'ok' : 'info',
-            text: byok.replicate ? 'Replicate token saved on this phone.' : 'Replicate token cleared.',
+            text: byok.replicate
+              ? Platform.OS === 'web'
+                ? 'Replicate token saved in this browser.'
+                : 'Replicate token saved on this phone.'
+              : 'Replicate token cleared.',
           }
         : keyNotStoredNotice('The Replicate token'),
     }));
@@ -980,7 +1000,9 @@ export default function SettingsScreen() {
           : 'Replicate token cleared'
         : 'Replicate token not saved',
       !result.ok
-        ? 'This phone would not store the token, so nothing was saved. Nothing was sent anywhere.'
+        ? Platform.OS === 'web'
+          ? 'This browser would not store the token, so nothing was saved. Nothing was sent anywhere.'
+          : 'This phone would not store the token, so nothing was saved. Nothing was sent anywhere.'
         : byok.replicate
           ? 'Your Replicate token is now used for every generate request that picks the Replicate provider.'
           : 'Replicate token cleared. The next generate will fall back to the server default.',
@@ -1218,8 +1240,9 @@ export default function SettingsScreen() {
         onPress={() => toggleCard('appearance')}
       >
         <Text style={styles.hint}>
-          Pick the look for the whole app. It applies straight away and is remembered on this
-          phone.
+          {Platform.OS === 'web'
+            ? 'Pick the look for the whole app. It applies straight away and is remembered in this browser.'
+            : 'Pick the look for the whole app. It applies straight away and is remembered on this phone.'}
         </Text>
         <View style={styles.themeChips}>
           {themes.map((theme) => {
@@ -1551,10 +1574,9 @@ export default function SettingsScreen() {
         onPress={() => toggleCard('backup')}
       >
         <Text style={styles.hint}>
-          Your gallery lives only on this device - clear the browser or lose the phone
-          and the pictures are gone. Back up saves one file with every wallpaper;
-          keep it somewhere safe (Downloads, Files, Drive). Restore puts a backup
-          file's images back into the gallery.
+          {Platform.OS === 'web'
+            ? "Your gallery lives only in this browser - clear your browser data or lose the device and the pictures are gone. Back up saves one file with every wallpaper; keep it somewhere safe (Downloads, Files, Drive). Restore puts a backup file's images back into the gallery."
+            : "Your gallery lives only on this device - clear the browser or lose the phone and the pictures are gone. Back up saves one file with every wallpaper; keep it somewhere safe (Downloads, Files, Drive). Restore puts a backup file's images back into the gallery."}
         </Text>
         <View style={styles.buttonRow}>
           <Pressable
