@@ -71,7 +71,7 @@
       "favicon": "./assets/favicon.png"
     },
     "experiments": {
-      "baseUrl": "/frogpaper-website/app"
+      "baseUrl": "/frogpaper-web"
     },
     "extra": {
       "eas": {
