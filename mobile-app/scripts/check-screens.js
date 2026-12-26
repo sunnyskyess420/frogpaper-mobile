@@ -583,6 +583,40 @@ async function homeAndSettingsShortcuts() {
   }
 }
 
+// --- Desktop web layout: screens mount at a wide browser width -------------
+// The phone mocks (android, width 400) never render the isDesktop branches.
+// Mounting at 1400px on web exercises them - and catches a missing export
+// such as useWindowDimensions imported from the wrong module.
+async function desktopWebLayout() {
+  const originalOS = RN.Platform.OS;
+  const originalSelect = RN.Platform.select;
+  const originalDimensions = RN.useWindowDimensions;
+  try {
+    RN.Platform.OS = 'web';
+    RN.Platform.select = (o) => (o.web === undefined ? o.default : o.web);
+    RN.useWindowDimensions = () => ({ width: 1400, height: 900, scale: 1, fontScale: 1 });
+    await mount('Home (desktop web)', () =>
+      require(path.join(ROOT, 'src/screens/HomeScreen.js')).default
+    );
+    await mount('Generate (desktop web)', () =>
+      require(path.join(ROOT, 'src/screens/GenerateScreen.js')).default
+    );
+    await mount('Gallery (desktop web)', () =>
+      require(path.join(ROOT, 'src/screens/GalleryScreen.js')).default
+    );
+    await mount(
+      'AppNavigator (desktop web)',
+      () => require(path.join(ROOT, 'src/navigation/AppNavigator.js')).default,
+      {},
+      { expectText: false }
+    );
+  } finally {
+    RN.Platform.OS = originalOS;
+    RN.Platform.select = originalSelect;
+    RN.useWindowDimensions = originalDimensions;
+  }
+}
+
 async function run() {
   const screens = path.join(ROOT, 'src/screens');
   const components = path.join(ROOT, 'src/components');
@@ -616,6 +650,7 @@ async function run() {
   await settingsTheme();
   await settingsHelp();
   await homeAndSettingsShortcuts();
+  await desktopWebLayout();
 
   console.log(`\n${passes} passed, ${failures} failed`);
   process.exit(failures === 0 ? 0 : 1);

@@ -25,6 +25,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import api from '../services/api';
 import { isOfflineError } from '../services/api';
+import Hoverable from '../components/Hoverable';
 import { loadGallery } from '../services/galleryCache';
 import { PHONE, getGallerySource, takeGallerySourceNotice } from '../services/gallerySource';
 import {
@@ -120,11 +121,15 @@ export default function GalleryScreen() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
+  // Desktop web shows a 220px tab sidebar beside the grid, so the columns
+  // are computed from the width the grid really gets.
+  const isDesktop = Platform.OS === 'web' && windowWidth >= 768;
+  const effectiveWidth = isDesktop ? Math.max(320, windowWidth - 220) : windowWidth;
   // Two columns is right for a phone; a wide browser window would stretch
   // each tile to absurd sizes, so web packs more columns in instead.
   const columns =
     Platform.OS === 'web'
-      ? Math.max(4, Math.min(12, Math.floor((windowWidth - 64) / 110)))
+      ? Math.max(4, Math.min(12, Math.floor((effectiveWidth - 64) / 110)))
       : 2;
   const [images, setImages] = useState([]);
   const [total, setTotal] = useState(0);
@@ -1026,7 +1031,8 @@ export default function GalleryScreen() {
     // something you only find by long-pressing.
     const itemTagCount = tagsFor(tagMap, item.filename).length;
     return (
-      <Pressable
+      <Hoverable
+        hoverStyle={styles.cellHover}
         style={[styles.cell, selectMode && isChecked && styles.cellSelected]}
         onPress={() => {
           if (selectMode) {
@@ -1093,7 +1099,7 @@ export default function GalleryScreen() {
         <Text style={styles.cellCaption} numberOfLines={2}>
           {caption}
         </Text>
-      </Pressable>
+      </Hoverable>
     );
   };
 
@@ -2057,6 +2063,9 @@ const styles = themedStyles(() => ({
     borderWidth: 1,
     borderRadius: radii.md,
     overflow: 'hidden',
+  },
+  cellHover: {
+    borderColor: colors.accent,
   },
   thumbWrap: {
     width: '100%',
