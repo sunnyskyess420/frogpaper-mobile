@@ -16,6 +16,7 @@
 //     retried when the user asks for it.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import api, { isOfflineError } from './api';
+import { addPromptToHistory } from './promptHistory';
 
 const QUEUE_KEY = '@frogpaper/generation_queue';
 export const MAX_QUEUE = 10;
@@ -214,6 +215,8 @@ async function runQueue({ includeFailed = true, onProgress } = {}) {
     }
     // Success: the image exists on the server now, so the entry is done.
     summary.succeeded.push({ entry, image });
+    // Save to prompt history (fire-and-forget)
+    addPromptToHistory(entry.prompt, entry.negativePrompt).catch(() => {});
     const current = await readQueue();
     await writeQueue(current.filter((item) => item.id !== entry.id));
   }

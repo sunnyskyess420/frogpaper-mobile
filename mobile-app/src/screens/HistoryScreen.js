@@ -1,14 +1,14 @@
-// Prompt history - every prompt your wallpapers were made from, newest first.
+// Prompt history - every prompt used for generation, newest first.
 // "Edit" (the filled button) loads the prompt into Generate so nothing runs
 // until the user presses Generate; "Make again" is the quieter button that
 // fires it straight away.
 //
-// Built from the phone's own gallery first (each saved image carries the prompt
-// it was made from), so it works offline and survives the server's storage being
-// wiped. Recent prompts from the backend are merged in as a bonus.
+// Stored independently of saved wallpapers, so deleting a prompt does not
+// delete the image that generated it.
 import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   Platform,
   Pressable,
@@ -20,21 +20,12 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import api, { isOfflineError } from '../services/api';
-import { listLocalImages } from '../services/localGallery';
+import {
+  clearPromptHistory,
+  deletePromptFromHistory,
+  listPromptHistory,
+} from '../services/promptHistory';
 import { colors, FIXED, radii, spacing, themedStyles, useTheme } from '../theme';
-
-function dedupeBy(list, keyOf) {
-  const seen = new Set();
-  const out = [];
-  for (const entry of list) {
-    const key = keyOf(entry);
-    if (key && !seen.has(key)) {
-      seen.add(key);
-      out.push(entry);
-    }
-  }
-  return out;
-}
 
 export default function HistoryScreen() {
   // Colours live in the themed styles below; this re-renders on a switch.
@@ -58,63 +49,9 @@ export default function HistoryScreen() {
     }
     setError(null);
 
-    // 1) The phone's own gallery: reliable, offline, and the app's source of
-    //    truth. Every saved image carries the prompt it was made from.
-    let local = [];
-    try {
-      const files = await listLocalImages();
-      local = files
-        .filter((file) => typeof file.prompt === 'string' && file.prompt.trim().length >= 3)
-        .sort((a, b) => (b.mtime || 0) - (a.mtime || 0))
-        .map((file) => ({
-          prompt: file.prompt.trim(),
-          negative_prompt:
-            typeof file.negativePrompt === 'string' ? file.negativePrompt : null,
-          at: file.mtime || 0,
-        }));
-      local = dedupeBy(local, (entry) => entry.prompt.toLowerCase());
-    } catch (err) {
-      // an unreadable store just means no local prompts
-    }
-
-    // 2) Recent prompts from the backend (adds anything made before the phone
-    //    kept its own copy). Best-effort - a failure here must not blank a list
-    //    we already have from the phone.
-    let server = [];
-    let serverError = null;
-    try {
-      const response = await api.recentPrompts(40);
-      server = (response.prompts || [])
-        .map((entry) => ({
-          prompt: String(entry.prompt || '').trim(),
-          negative_prompt: entry.negative_prompt || null,
-        }))
-        .filter((entry) => entry.prompt.length >= 3);
-    } catch (err) {
-      serverError = err;
-    }
-
-    const seen = new Set(local.map((entry) => entry.prompt.toLowerCase()));
-    const merged = [...local];
-    for (const entry of server) {
-      const key = entry.prompt.toLowerCase();
-      if (!seen.has(key)) {
-        seen.add(key);
-        merged.push(entry);
-      }
-    }
-
-    // Only surface an error when we have nothing to show AND the backend was the
-    // problem - never hide a good local list behind a server hiccup.
-    if (merged.length === 0 && serverError && isOfflineError(serverError)) {
-      setError(
-        Platform.OS === 'web'
-          ? 'No internet connection. Prompts saved in this browser still show here, but none have been saved yet.'
-          : 'No internet connection. Prompts saved on this phone still show here, but none have been saved yet.'
-      );
-    }
-
-    setItems(merged);
+    // Load from the separate prompt history storage
+    const prompts = await listPromptHistory();
+    setItems(prompts);
     setLoading(false);
     setRefreshing(false);
   }, []);
@@ -168,6 +105,42 @@ export default function HistoryScreen() {
       )
     : items;
 
+  const deletePrompt = async (item) => {
+    Alert.alert(
+      'Delete this prompt?',
+      'This removes it from your history but does not delete any wallpapers.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            await deletePromptFromHistory(item.id);
+            load(false);
+          },
+        },
+      ]
+    );
+  };
+
+  const clearAll = async () => {
+    Alert.alert(
+      'Clear all prompts?',
+      'This removes every prompt from your history. Wallpapers in your gallery are not affected.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Clear all',
+          style: 'destructive',
+          onPress: async () => {
+            await clearPromptHistory();
+            load(false);
+          },
+        },
+      ]
+    );
+  };
+
   const renderItem = ({ item }) => (
     <View style={styles.card}>
       <Text style={styles.promptText}>{item.prompt}</Text>
@@ -195,6 +168,14 @@ export default function HistoryScreen() {
           <Text style={styles.secondaryButtonText}>
             {startingPrompt === item.prompt ? 'Starting\u2026' : 'Make again'}
           </Text>
+        </Pressable>
+        <Pressable
+          style={styles.deleteButton}
+          onPress={() => deletePrompt(item)}
+          accessibilityRole="button"
+          accessibilityLabel="Delete prompt"
+        >
+          <Text style={styles.deleteButtonText}>Delete</Text>
         </Pressable>
       </View>
     </View>
@@ -275,10 +256,20 @@ export default function HistoryScreen() {
               </View>
             )}
             {error === null && items.length > 0 && (
-              <Text style={styles.hint}>
-                Tap "Edit" to load a prompt into Generate, or "Make again" to start it
-                straight away.
-              </Text>
+              <>
+                <Text style={styles.hint}>
+                  Tap "Edit" to load a prompt into Generate, or "Make again" to start it
+                  straight away.
+                </Text>
+                <Pressable
+                  style={styles.clearAllButton}
+                  onPress={clearAll}
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear all prompts"
+                >
+                  <Text style={styles.clearAllButtonText}>Clear all prompts</Text>
+                </Pressable>
+              </>
             )}
           </View>
         }
@@ -291,7 +282,7 @@ export default function HistoryScreen() {
               <Text style={styles.emptyText}>
                 {query.trim()
                   ? 'Nothing in your prompt history contains that text.'
-                  : 'Generate a wallpaper and its prompt shows up here, ready to reuse. Wallpapers you saved before this feature existed may not appear.'}
+                  : 'Generate a wallpaper and its prompt shows up here, ready to reuse.'}
               </Text>
               {!query.trim() && (
                 <Pressable
@@ -454,6 +445,32 @@ const styles = themedStyles(() => ({
     fontSize: 14,
     fontWeight: '700',
     textAlign: 'center',
+  },
+  deleteButton: {
+    backgroundColor: colors.dangerBg,
+    borderColor: colors.danger,
+    borderWidth: 1,
+    borderRadius: radii.sm,
+    paddingVertical: 10,
+    paddingHorizontal: spacing.md,
+    alignItems: 'center',
+  },
+  deleteButtonText: {
+    color: colors.danger,
+    fontSize: 14,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  clearAllButton: {
+    alignSelf: 'flex-start',
+    marginTop: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+  },
+  clearAllButtonText: {
+    color: colors.danger,
+    fontSize: 13,
+    fontWeight: '700',
   },
   errorCard: {
     backgroundColor: colors.dangerBg,

@@ -41,6 +41,7 @@ import {
   saveGeneratePrefs,
   saveSmartNegatives,
 } from '../services/promptPrefs';
+import { addPromptToHistory } from '../services/promptHistory';
 import NEGATIVE_PRESETS from '../data/negativePresets.json';
 import WallpaperImage from '../components/WallpaperImage';
 import ProviderFallbackNotice from '../components/ProviderFallbackNotice';
@@ -582,6 +583,8 @@ export default function GenerateScreen() {
       setResult(response.image);
       setLastSeed(response.image.seed);
       setSeedInput(''); // Clear seed input after successful generation
+      // Save to prompt history (fire-and-forget)
+      addPromptToHistory(fullPrompt, sentNegative).catch(() => {});
       loadRecent(); // the new prompt should appear in history right away
       // Phone-gallery mode also keeps the owner's own work on the phone, so it
       // survives the server's storage being wiped. Fire-and-forget: the
