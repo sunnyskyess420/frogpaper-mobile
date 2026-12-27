@@ -9,7 +9,7 @@ const DIST = join(process.cwd(), 'dist');
 const indexPath = join(DIST, 'index.html');
 let html = readFileSync(indexPath, 'utf8');
 
-const BASE = '/frogpaper-website/app';
+const BASE = '/frogpaper-web';
 const inject = `    <link rel="manifest" href="${BASE}/manifest.webmanifest" />
     <meta name="theme-color" content="#140D1C" />
     <meta name="mobile-web-app-capable" content="yes" />

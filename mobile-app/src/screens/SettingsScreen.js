@@ -282,7 +282,9 @@ export default function SettingsScreen() {
   const confirmClearErrorLog = useCallback(() => {
     Alert.alert(
       'Clear the error log?',
-      'This removes the recorded errors from this phone. It cannot be undone.',
+      Platform.OS === 'web'
+        ? 'This removes the recorded errors from this browser. It cannot be undone.'
+        : 'This removes the recorded errors from this phone. It cannot be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -708,7 +710,9 @@ export default function SettingsScreen() {
   const confirmClearImages = () => {
     Alert.alert(
       'Clear saved wallpapers?',
-      'Wallpapers saved on this phone for offline viewing are removed. They stay on the server and come back the next time the gallery loads.',
+      Platform.OS === 'web'
+        ? 'Wallpapers saved in this browser for offline viewing are removed. They stay on the server and come back the next time the gallery loads.'
+        : 'Wallpapers saved on this phone for offline viewing are removed. They stay on the server and come back the next time the gallery loads.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -744,7 +748,12 @@ export default function SettingsScreen() {
   const online = state.health !== null;
 
   // Labels for the merged Wallpaper card.
-  const saveLocationLabel = saveTarget.target === FOLDER ? 'saves to SD card' : 'saves to phone gallery';
+  const saveLocationLabel =
+    saveTarget.target === FOLDER
+      ? 'saves to SD card'
+      : Platform.OS === 'web'
+        ? 'saves to Downloads'
+        : 'saves to phone gallery';
   const frequencyLabel =
     rotationState.frequency === 'daily'
       ? 'Once a day'
@@ -849,11 +858,13 @@ export default function SettingsScreen() {
   // the device keychain through api.setX() and only reports success when the
   // value can be read back. Clear wipes it from this device only.
 
-  // Message shown under the key inputs when the phone refuses to store a key.
+  // Message shown under the key inputs when the device refuses to store a key.
   // Honest by design: the old code reported success even when the write failed.
   const keyNotStoredNotice = (label) => ({
     kind: 'error',
-    text: `${label} was not stored by this phone. Nothing was saved - try again, and check Settings > Diagnostics > error log if it keeps failing.`,
+    text: `${label} was not stored by ${
+      Platform.OS === 'web' ? 'this browser' : 'this phone'
+    }. Nothing was saved - try again, and check Settings > Diagnostics > error log if it keeps failing.`,
   });
 
   const handleGeminiKeyChange = (text) => {
@@ -1229,8 +1240,9 @@ export default function SettingsScreen() {
         onPress={() => toggleCard('appearance')}
       >
         <Text style={styles.hint}>
-          Pick the look for the whole app. It applies straight away and is remembered on this
-          phone.
+          {Platform.OS === 'web'
+            ? 'Pick the look for the whole app. It applies straight away and is remembered in this browser.'
+            : 'Pick the look for the whole app. It applies straight away and is remembered on this phone.'}
         </Text>
         <View style={styles.themeChips}>
           {themes.map((theme) => {
@@ -1459,7 +1471,9 @@ export default function SettingsScreen() {
           <Text style={[styles.aboutValue, styles.aboutValueShrink]} numberOfLines={1}>
             {saveTarget.target === FOLDER
               ? saveTarget.folderName || 'SD card folder'
-              : 'Phone gallery'}
+              : Platform.OS === 'web'
+                ? 'Downloads folder'
+                : 'Phone gallery'}
           </Text>
         </View>
         {Platform.OS === 'android' ? (
@@ -1485,14 +1499,14 @@ export default function SettingsScreen() {
         ) : (
           <Text style={styles.hint}>
             {Platform.OS === 'web'
-              ? 'The browser saves each wallpaper to your normal downloads folder.'
-              : 'Wallpapers are saved to the iOS Photos library.'}{' '}
-            Picking an SD card folder needs Android.
+              ? 'The browser saves each wallpaper to your Downloads folder.'
+              : 'Wallpapers are saved to the iOS Photos library. Picking an SD card folder needs Android.'}
           </Text>
         )}
         <Text style={styles.hint}>
-          This only affects the wallpapers you save - the offline cache is separate and
-          stays in internal storage (see Offline).
+          {Platform.OS === 'web'
+            ? 'This only affects the wallpapers you save - the offline cache is separate (see Offline).'
+            : 'This only affects the wallpapers you save - the offline cache is separate and stays in internal storage (see Offline).'}
         </Text>
 
         <View style={styles.separator} />
@@ -1560,10 +1574,9 @@ export default function SettingsScreen() {
         onPress={() => toggleCard('backup')}
       >
         <Text style={styles.hint}>
-          Your gallery lives only on this device - clear the browser or lose the phone
-          and the pictures are gone. Back up saves one file with every wallpaper;
-          keep it somewhere safe (Downloads, Files, Drive). Restore puts a backup
-          file's images back into the gallery.
+          {Platform.OS === 'web'
+            ? "Your gallery lives only in this browser - clear your browser data or lose the device and the pictures are gone. Back up saves one file with every wallpaper; keep it somewhere safe (Downloads, Files, Drive). Restore puts a backup file's images back into the gallery."
+            : "Your gallery lives only on this device - clear the browser or lose the phone and the pictures are gone. Back up saves one file with every wallpaper; keep it somewhere safe (Downloads, Files, Drive). Restore puts a backup file's images back into the gallery."}
         </Text>
         <View style={styles.buttonRow}>
           <Pressable
