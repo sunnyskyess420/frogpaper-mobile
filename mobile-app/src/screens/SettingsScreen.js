@@ -1853,7 +1853,9 @@ export default function SettingsScreen() {
       >
         <View style={styles.aboutRow}>
           <Text style={styles.aboutKey}>App</Text>
-          <Text style={styles.aboutValue}>{`FrogPaper Mobile ${APP_VERSION}`}</Text>
+          <Text style={styles.aboutValue}>
+            {Platform.OS === 'web' ? `FrogPaper Web ${APP_VERSION}` : `FrogPaper Mobile ${APP_VERSION}`}
+          </Text>
         </View>
         <View style={styles.aboutRow}>
           <Text style={styles.aboutKey}>Server</Text>
