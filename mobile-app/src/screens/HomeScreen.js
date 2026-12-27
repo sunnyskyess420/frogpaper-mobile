@@ -17,7 +17,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets, useWindowDimensions } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import api from '../services/api';
 import {
@@ -67,6 +67,9 @@ export default function HomeScreen() {
   useTheme();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
+  const effectiveWidth = windowWidth || 400;
+  const isDesktop = Platform.OS === 'web' && effectiveWidth >= 768;
   const [status, setStatus] = useState({ state: 'checking', info: null });
   // Subtitle for the gallery card. Null means the server wording, which is
   // derived from the health check below.
@@ -621,43 +624,85 @@ export default function HomeScreen() {
         </Text>
       </View>
 
-      <View style={[styles.statusCard, !online && styles.statusCardOffline]}>
-        {checking ? (
-          <>
-            <ActivityIndicator color={colors.accent} />
-            <View style={styles.statusTextWrap}>
-              <Text style={styles.statusText}>Waking the server...</Text>
-              <Text style={styles.statusDetail}>
-                This can take up to a minute when it has been idle.
-              </Text>
-            </View>
-          </>
-        ) : (
-          <>
-            <View style={[styles.dot, online ? styles.dotOnline : styles.dotOffline]} />
-            <View style={styles.statusTextWrap}>
-              <Text style={styles.statusText}>{online ? 'Server is awake' : 'Server is napping'}</Text>
-              <Text style={styles.statusDetail}>
-                {online
-                  ? onlineDetail
-                  : 'Could not reach the server. Check your connection, then try again.'}
-              </Text>
-              {!online && (
-                <Pressable
-                  style={styles.retryButton}
-                  onPress={checkBackend}
-                  accessibilityRole="button"
-                  accessibilityLabel="Try again"
-                >
-                  <Text style={styles.retryButtonText}>Try again</Text>
-                </Pressable>
-              )}
-            </View>
-          </>
-        )}
-      </View>
+      {/* Desktop: compact status bar at top instead of full card */}
+      {isDesktop && (
+        <View style={styles.desktopStatus}>
+          <View style={[styles.dot, online ? styles.dotOnline : styles.dotOffline]} />
+          <Text style={styles.desktopStatusText}>
+            {checking ? 'Waking the server...' : online ? 'Server is awake' : 'Server is napping'}
+          </Text>
+          {!online && !checking && (
+            <Pressable
+              style={styles.desktopRetry}
+              onPress={checkBackend}
+              accessibilityRole="button"
+              accessibilityLabel="Try again"
+            >
+              <Text style={styles.desktopRetryText}>Try again</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
 
-      {showExamples && (
+      {/* Desktop: two-column action layout */}
+      {isDesktop && (
+        <View style={styles.actionListDesktop}>
+          {actions.map((action) => (
+            <TouchableOpacity
+              key={action.label}
+              style={styles.actionCardDesktop}
+              onPress={action.onPress}
+              activeOpacity={0.8}
+            >
+              <View style={styles.actionLabelRow}>
+                <Text style={styles.actionLabel}>{action.label}</Text>
+              </View>
+              <Text style={styles.actionSub}>{action.sub}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
+
+      {/* Mobile-only: full status card and examples */}
+      {!isDesktop && (
+        <>
+          <View style={[styles.statusCard, !online && styles.statusCardOffline]}>
+            {checking ? (
+              <>
+                <ActivityIndicator color={colors.accent} />
+                <View style={styles.statusTextWrap}>
+                  <Text style={styles.statusText}>Waking the server...</Text>
+                  <Text style={styles.statusDetail}>
+                    This can take up to a minute when it has been idle.
+                  </Text>
+                </View>
+              </>
+            ) : (
+              <>
+                <View style={[styles.dot, online ? styles.dotOnline : styles.dotOffline]} />
+                <View style={styles.statusTextWrap}>
+                  <Text style={styles.statusText}>{online ? 'Server is awake' : 'Server is napping'}</Text>
+                  <Text style={styles.statusDetail}>
+                    {online
+                      ? onlineDetail
+                      : 'Could not reach the server. Check your connection, then try again.'}
+                  </Text>
+                  {!online && (
+                    <Pressable
+                      style={styles.retryButton}
+                      onPress={checkBackend}
+                      accessibilityRole="button"
+                      accessibilityLabel="Try again"
+                    >
+                      <Text style={styles.retryButtonText}>Try again</Text>
+                    </Pressable>
+                  )}
+                </View>
+              </>
+            )}
+          </View>
+
+          {showExamples && (
         <View style={styles.exampleCard}>
           <Text style={styles.exampleTitle}>Try an example</Text>
           <Text style={styles.exampleSub}>
@@ -706,6 +751,8 @@ export default function HomeScreen() {
             <Text style={styles.exampleNotice}>{exampleNotice}</Text>
           )}
         </View>
+      )}
+        </>
       )}
 
       {queueCount > 0 && (
@@ -780,21 +827,24 @@ export default function HomeScreen() {
         </View>
       )}
 
-      <View style={styles.actionList}>
-        {actions.map((action) => (
-          <TouchableOpacity
-            key={action.label}
-            style={styles.actionCard}
-            onPress={action.onPress}
-            activeOpacity={0.8}
-          >
-            <View style={styles.actionLabelRow}>
-              <Text style={styles.actionLabel}>{action.label}</Text>
-            </View>
-            <Text style={styles.actionSub}>{action.sub}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
+      {/* Mobile-only action list (desktop already has it side-by-side) */}
+      {!isDesktop && (
+        <View style={styles.actionList}>
+          {actions.map((action) => (
+            <TouchableOpacity
+              key={action.label}
+              style={styles.actionCard}
+              onPress={action.onPress}
+              activeOpacity={0.8}
+            >
+              <View style={styles.actionLabelRow}>
+                <Text style={styles.actionLabel}>{action.label}</Text>
+              </View>
+              <Text style={styles.actionSub}>{action.sub}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
 
       {/* Pull-to-refresh is a touch gesture - meaningless on web, where the
           backend check re-runs on focus anyway. */}
@@ -1327,5 +1377,45 @@ const styles = themedStyles(() => ({
     color: colors.bg,
     fontSize: 14,
     fontWeight: '800',
+  },
+  // ---- Desktop layout ----
+  desktopStatus: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radii.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    marginBottom: spacing.lg,
+    gap: spacing.sm,
+  },
+  desktopStatusText: {
+    color: colors.text,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  desktopRetry: {
+    backgroundColor: colors.control,
+    borderColor: colors.controlBorder,
+    borderWidth: 1,
+    borderRadius: radii.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+  },
+  desktopRetryText: {
+    color: colors.onControl,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  actionListDesktop: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.md,
+  },
+  actionCardDesktop: {
+    flex: 1,
+    minWidth: 280,
   },
 }));

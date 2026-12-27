@@ -18,9 +18,8 @@ import {
   Text,
   TextInput,
   View,
-  useWindowDimensions,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets, useWindowDimensions } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import api from '../services/api';
@@ -122,9 +121,12 @@ export default function GalleryScreen() {
   const { width: windowWidth } = useWindowDimensions();
   // Two columns is right for a phone; a wide browser window would stretch
   // each tile to absurd sizes, so web packs more columns in instead.
+  // Desktop layout has a 200px sidebar, so subtract that from available width.
+  const isDesktop = Platform.OS === 'web' && windowWidth >= 768;
+  const effectiveWidth = isDesktop ? windowWidth - 200 : windowWidth;
   const columns =
     Platform.OS === 'web'
-      ? Math.max(4, Math.min(12, Math.floor((windowWidth - 64) / 110)))
+      ? Math.max(4, Math.min(12, Math.floor((effectiveWidth - 64) / 110)))
       : 2;
   const [images, setImages] = useState([]);
   const [total, setTotal] = useState(0);
@@ -1198,10 +1200,16 @@ export default function GalleryScreen() {
               <View style={styles.offlineCard}>
                 <Text style={styles.offlineTitle}>
                   {staleList.serverEmpty
-                    ? 'No wallpapers on the server - showing the ones saved on this phone'
+                    ? Platform.OS === 'web'
+                      ? 'No wallpapers on the server - showing the ones saved in this browser'
+                      : 'No wallpapers on the server - showing the ones saved on this phone'
                     : staleList.offline
-                      ? 'Offline - showing wallpapers saved on this phone'
-                      : 'Server problem - showing wallpapers saved on this phone'}
+                      ? Platform.OS === 'web'
+                        ? 'Offline - showing wallpapers saved in this browser'
+                        : 'Offline - showing wallpapers saved on this phone'
+                      : Platform.OS === 'web'
+                        ? 'Server problem - showing wallpapers saved in this browser'
+                        : 'Server problem - showing wallpapers saved on this phone'}
                 </Text>
                 <Text style={styles.offlineText}>
                   {staleList.serverEmpty
@@ -1366,7 +1374,9 @@ export default function GalleryScreen() {
                       ? 'in this browser'
                       : 'on this phone'
                     : staleList !== null
-                      ? 'saved on this phone'
+                      ? Platform.OS === 'web'
+                        ? 'saved in this browser'
+                        : 'saved on this phone'
                       : 'on the server'}
                 </Text>
               )}

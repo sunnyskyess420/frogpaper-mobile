@@ -1034,7 +1034,7 @@ export default function GenerateScreen() {
             <Text style={styles.queueOfferText}>
               The backend is unreachable, so nothing was generated. Keep the prompt
               queued and FrogPaper will generate it the next time the backend answers -
-              it stays on this phone, no account needed.
+              {Platform.OS === 'web' ? ' it stays in this browser, no account needed.' : ' it stays on this phone, no account needed.'}
             </Text>
             <Pressable style={styles.queueOfferButton} onPress={keepQueued}>
               <Text style={styles.queueOfferButtonText}>Keep it queued</Text>
@@ -1048,7 +1048,7 @@ export default function GenerateScreen() {
               {queue.length} waiting to generate
             </Text>
             <Text style={styles.queueCardText}>
-              Saved on this phone. Queued prompts only run while the app is open, one at a
+              {Platform.OS === 'web' ? 'Saved in this browser.' : 'Saved on this phone.'} Queued prompts only run while the app is open, one at a
               time. The oldest is dropped when the queue is full ({MAX_QUEUE}).
             </Text>
             {queue.map((entry) => (

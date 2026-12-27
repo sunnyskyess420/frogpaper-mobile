@@ -15,6 +15,7 @@ import {
   Animated,
   Modal,
   PanResponder,
+  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -62,7 +63,7 @@ const SOURCE_LABELS = {
   generated: 'Generated with AI',
   uploaded: 'Uploaded by you',
   imported: 'Added to gallery',
-  phone: 'Kept on this phone',
+  phone: Platform.OS === 'web' ? 'Kept in this browser' : 'Kept on this phone',
 };
 
 // The surface a "Set as wallpaper" action paints. The native build maps these
@@ -506,7 +507,11 @@ export default function DetailScreen() {
   const loading = isLocal ? localFiles === null : remoteLoading;
   const error = isLocal
     ? actionError ||
-      (localFiles !== null && !localEntry ? 'This wallpaper is no longer on this phone.' : null)
+      (localFiles !== null && !localEntry
+        ? Platform.OS === 'web'
+          ? 'This wallpaper is no longer in this browser.'
+          : 'This wallpaper is no longer on this phone.'
+        : null)
     : remoteError || actionError;
 
   // "Generate again" only makes sense with a stored prompt; without one the

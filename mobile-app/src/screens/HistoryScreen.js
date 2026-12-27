@@ -108,7 +108,9 @@ export default function HistoryScreen() {
     // problem - never hide a good local list behind a server hiccup.
     if (merged.length === 0 && serverError && isOfflineError(serverError)) {
       setError(
-        'No internet connection. Prompts saved on this phone still show here, but none have been saved yet.'
+        Platform.OS === 'web'
+          ? 'No internet connection. Prompts saved in this browser still show here, but none have been saved yet.'
+          : 'No internet connection. Prompts saved on this phone still show here, but none have been saved yet.'
       );
     }
 

@@ -684,7 +684,9 @@ export default function SettingsScreen() {
   const confirmClearCache = useCallback(() => {
     Alert.alert(
       'Clear cache?',
-      'Removes the cached copies and thumbnails used to speed the gallery up. The wallpapers on this phone are not touched.',
+      Platform.OS === 'web'
+        ? 'Removes the cached copies and thumbnails used to speed the gallery up. The wallpapers in this browser are not touched.'
+        : 'Removes the cached copies and thumbnails used to speed the gallery up. The wallpapers on this phone are not touched.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -871,7 +873,9 @@ export default function SettingsScreen() {
         ? {
             kind: byok.gemini ? 'ok' : 'info',
             text: byok.gemini
-              ? 'Gemini key saved on this phone.'
+              ? Platform.OS === 'web'
+                ? 'Gemini key saved in this browser.'
+                : 'Gemini key saved on this phone.'
               : 'Gemini key cleared.',
           }
         : keyNotStoredNotice('The Gemini key'),
@@ -883,7 +887,9 @@ export default function SettingsScreen() {
           : 'Gemini key cleared'
         : 'Gemini key not saved',
       !result.ok
-        ? 'This phone would not store the key, so nothing was saved. Nothing was sent anywhere.'
+        ? Platform.OS === 'web'
+          ? 'This browser would not store the key, so nothing was saved. Nothing was sent anywhere.'
+          : 'This phone would not store the key, so nothing was saved. Nothing was sent anywhere.'
         : byok.gemini
           ? 'Your Gemini key is now used for every generate request that picks the Gemini provider.'
           : 'Gemini key cleared. The next generate will fall back to the server default.',
@@ -918,7 +924,9 @@ export default function SettingsScreen() {
         ? {
             kind: byok.huggingface ? 'ok' : 'info',
             text: byok.huggingface
-              ? 'Hugging Face token saved on this phone.'
+              ? Platform.OS === 'web'
+                ? 'Hugging Face token saved in this browser.'
+                : 'Hugging Face token saved on this phone.'
               : 'Hugging Face token cleared.',
           }
         : keyNotStoredNotice('The Hugging Face token'),
@@ -930,7 +938,9 @@ export default function SettingsScreen() {
           : 'Hugging Face token cleared'
         : 'Hugging Face token not saved',
       !result.ok
-        ? 'This phone would not store the token, so nothing was saved. Nothing was sent anywhere.'
+        ? Platform.OS === 'web'
+          ? 'This browser would not store the token, so nothing was saved. Nothing was sent anywhere.'
+          : 'This phone would not store the token, so nothing was saved. Nothing was sent anywhere.'
         : byok.huggingface
           ? 'Your Hugging Face token is now used for every generate request that picks the Hugging Face provider.'
           : 'Hugging Face token cleared. The next generate will fall back to the server default.',
@@ -964,7 +974,11 @@ export default function SettingsScreen() {
       byokNotice: result.ok
         ? {
             kind: byok.replicate ? 'ok' : 'info',
-            text: byok.replicate ? 'Replicate token saved on this phone.' : 'Replicate token cleared.',
+            text: byok.replicate
+              ? Platform.OS === 'web'
+                ? 'Replicate token saved in this browser.'
+                : 'Replicate token saved on this phone.'
+              : 'Replicate token cleared.',
           }
         : keyNotStoredNotice('The Replicate token'),
     }));
@@ -975,7 +989,9 @@ export default function SettingsScreen() {
           : 'Replicate token cleared'
         : 'Replicate token not saved',
       !result.ok
-        ? 'This phone would not store the token, so nothing was saved. Nothing was sent anywhere.'
+        ? Platform.OS === 'web'
+          ? 'This browser would not store the token, so nothing was saved. Nothing was sent anywhere.'
+          : 'This phone would not store the token, so nothing was saved. Nothing was sent anywhere.'
         : byok.replicate
           ? 'Your Replicate token is now used for every generate request that picks the Replicate provider.'
           : 'Replicate token cleared. The next generate will fall back to the server default.',
