@@ -85,31 +85,25 @@ function TabsNavigator() {
         ...headerOptions(),
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.muted,
+        // Desktop: a left sidebar instead of the bottom bar. React Navigation
+        // lays the sidebar and the screens out side by side (row) itself, so
+        // the bar must not be force-positioned - only the colours are ours.
+        tabBarPosition: isDesktop ? 'left' : 'bottom',
+        // The sidebar's built-in active pill fills with the tint colour; the
+        // tab glyphs are drawn in that same accent, so keep the pill off and
+        // let the accent icon + label mark the active tab (as on the phone).
+        tabBarActiveBackgroundColor: 'transparent',
         tabBarStyle: {
           backgroundColor: colors.card,
           borderTopColor: colors.border,
-          borderTopWidth: 1,
-          // Desktop: style as left sidebar instead of bottom bar
-          ...(isDesktop
-            ? {
-                position: 'absolute',
-                left: 0,
-                top: 0,
-                bottom: 0,
-                width: 200,
-                borderTopWidth: 0,
-                borderRightWidth: 1,
-                borderRightColor: colors.border,
-                height: '100%',
-              }
-            : {}),
+          borderTopWidth: isDesktop ? 0 : 1,
+          // A slim rail on desktop (the library default is a 360px drawer).
+          ...(isDesktop ? { width: 220, minWidth: 0 } : {}),
         },
         tabBarLabelStyle: {
           fontSize: 11,
           fontWeight: '600',
         },
-        // Add left padding to content on desktop so it doesn't sit under sidebar
-        sceneStyle: isDesktop ? { paddingLeft: 200 } : {},
         headerTitle: route.name === 'Home' ? 'FrogPaper' : undefined,
       })}
     >
