@@ -19,10 +19,9 @@
 // accessibility label so screen readers do not have to read the glyph
 // aloud.
 import React, { useEffect } from 'react';
-import { Platform, Text } from 'react-native';
+import { Platform, Text, useWindowDimensions } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { useWindowDimensions } from 'react-native-safe-area-context';
 import { colors, useTheme } from '../theme';
 import GalleryScreen from '../screens/GalleryScreen';
 import GenerateScreen from '../screens/GenerateScreen';
