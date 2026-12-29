@@ -12,13 +12,17 @@ import { colors, themedStyles, useTheme } from '../theme';
 const CHAT_URL = 'https://sunnyskyess420.github.io/frogpaper-website/chat.html';
 
 export default function ChatScreen() {
-  useTheme();
+  // The Pond takes ?theme=<id> and repaints itself in the app's palette.
+  // key={themeId} reloads the frame when the theme changes in Settings.
+  const { id: themeId } = useTheme();
   const insets = useSafeAreaInsets();
+  const chatUrl = `${CHAT_URL}?theme=${encodeURIComponent(themeId)}`;
 
   return (
     <View style={[styles.frame, { paddingBottom: insets.bottom }]}>
       {unstable_createElement('iframe', {
-        src: CHAT_URL,
+        key: themeId,
+        src: chatUrl,
         style: {
           border: 'none',
           width: '100%',

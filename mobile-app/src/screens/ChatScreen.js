@@ -15,7 +15,9 @@ const CHAT_URL = 'https://sunnyskyess420.github.io/frogpaper-website/chat.html';
 
 export default function ChatScreen() {
   // Colours live in the themed styles below; this re-renders on a switch.
-  useTheme();
+  // The Pond accepts ?theme=<id>, so the embedded chat matches the app.
+  const { id: themeId } = useTheme();
+  const chatUrl = `${CHAT_URL}?theme=${encodeURIComponent(themeId)}`;
   const [failed, setFailed] = useState(false);
   // The app draws edge-to-edge, so the system navigation bar (back / home /
   // recents, or the gesture pill) sits on top of the WebView. Without this
@@ -30,7 +32,7 @@ export default function ChatScreen() {
         <Text style={styles.fallbackBody}>
           The chat needs an internet connection. You can also open it in your browser.
         </Text>
-        <Pressable style={styles.fallbackButton} onPress={() => Linking.openURL(CHAT_URL).catch(() => {})}>
+        <Pressable style={styles.fallbackButton} onPress={() => Linking.openURL(chatUrl).catch(() => {})}>
           <Text style={styles.fallbackButtonText}>Open in browser</Text>
         </Pressable>
       </View>
@@ -40,7 +42,7 @@ export default function ChatScreen() {
   return (
     <View style={[styles.webview, { paddingBottom: insets.bottom }]}>
     <WebView
-      source={{ uri: CHAT_URL }}
+      source={{ uri: chatUrl }}
       style={styles.webview}
       javaScriptEnabled
       domStorageEnabled
