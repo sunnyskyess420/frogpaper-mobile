@@ -35,6 +35,13 @@ thing you came for:
   Atmosphere sit under a **More options** row that starts closed and shows how
   many of its rows are set. **🎲 Surprise me** is a full-width button at the
   top, and every row opens its sheet with a one-line plain-English hint.
+- **Web app friendlier** - the web app opens on **Generate** and remembers the
+  last tab you used; Generate's top is just the prompt box, *Random prompt* /
+  *Save prompt* pills and the Build row (the AI Engine now lives inside
+  **More options** and Sessions moved to the bottom); Ctrl/Cmd+Enter generates;
+  Settings cards all start folded, the Connection card speaks plain English and
+  a web-only **Install app** card offers one-tap install; Gallery's two
+  reminders are slim single rows; wide windows get a centred reading column.
 - **Christmas pack is on the Build screen** - a visible Off/On switch right
   above the pickers it controls, with a plain explanation. (It was buried
   in Settings → Appearance in 1.17.0.)
