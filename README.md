@@ -30,6 +30,11 @@ thing you came for:
   hint, **Use this prompt pinned at the bottom** so it never scrolls away,
   and the power features (Recipe, Sessions) moved below the everyday
   pickers.
+- **Calmer Build screen, like the desktop sidebar** - the four everyday rows
+  (Mood, Subject, Lighting, Setting) now come first; Mode, Style, Colour and
+  Atmosphere sit under a **More options** row that starts closed and shows how
+  many of its rows are set. **🎲 Surprise me** is a full-width button at the
+  top, and every row opens its sheet with a one-line plain-English hint.
 - **Christmas pack is on the Build screen** - a visible Off/On switch right
   above the pickers it controls, with a plain explanation. (It was buried
   in Settings → Appearance in 1.17.0.)
@@ -237,7 +242,11 @@ feature listed under 1.15.0 (which was never published on its own) plus:
   Long lists carry a filter field, the last few picks come back as **Recent**
   chips, and the selection is remembered next time the screen opens. A live
   preview shows the sentence as it forms; *Use this prompt* hands the prompt
-  (and the mode's negatives) to Generate. *Clear all* can be undone.
+  (and the mode's negatives) to Generate. *Clear all* can be undone. Mood,
+  Subject, Lighting and Setting come first; Mode, Style, Colour and Atmosphere
+  are tucked under **More options** (with a count of what is set in there),
+  each row's sheet opens with a plain-English hint, and **🎲 Surprise me** is a
+  full-width button at the top.
 - **Engines** - Pollinations (free, no key), Google Gemini, Hugging Face, Replicate
   (paid). The last three use **your own** keys, stored on the phone only. Your
   engine choice is remembered across restarts; if a saved engine stops being
@@ -368,7 +377,7 @@ react-test-renderer) to load the app's ESM/JSX modules directly.
 | `npm run check:recipes` | recipes, variable slots, negative presets (117) |
 | `npm run check:recipetransfer` | recipe JSON export/import, desktop format round-trip (36) |
 | `npm run check:builder` | prompt builder, modes, composition (93) |
-| `npm run check:ui` | mounts the Build screen: every dropdown, the filter, recents, undo, recipes, live theme switch (139) |
+| `npm run check:ui` | mounts the Build screen: every dropdown, the filter, recents, undo, recipes, live theme switch (160) |
 | `npm run check:screens` | every screen mounts under the theme provider; Settings -> Appearance flow, all five themes, Home/Settings shortcuts, Generate/Detail/Gallery/History usability checks (61) |
 | `npm run check:engine` | engine preference persistence + provider info labels & filename prefixes (64) |
 | `npm run check:rotation` | wallpaper rotation frequencies, sources, cooldown retryAt, last-change record (67) |

@@ -85,20 +85,35 @@ import { christmasCombo, filterPackOptions } from '../services/christmasPack';
 import { promptCheck } from '../services/promptAudit';
 import { colors, radii, spacing, themedStyles, useTheme } from '../theme';
 
-// The eight rows, in the order they read best as a sentence. Every row opens
-// the same sheet - the setting row's list is the curated suggestions plus the
-// desktop's full settings bank, and its "type your own" field still takes any
-// place the lists do not have.
+// The eight rows, in the order they read best as a sentence: the four
+// everyday rows first, the rest under More options. Every row opens the same
+// sheet - the setting row's list is the curated suggestions plus the desktop's
+// full settings bank, and its "type your own" field still takes any place the
+// lists do not have. Each row carries a one-line hint that shows at the top of
+// its sheet.
 const ROWS = [
-  { key: 'mode', label: 'Mode', options: MODES },
-  { key: 'subject', label: 'Subject', options: SUBJECT_OPTIONS },
-  { key: 'setting', label: 'Setting', options: SETTING_OPTIONS },
-  { key: 'style', label: 'Style', options: STYLE_OPTIONS },
-  { key: 'lighting', label: 'Lighting', options: LIGHTING_OPTIONS },
-  { key: 'color', label: 'Colour', options: COLOR_OPTIONS },
-  { key: 'mood', label: 'Mood', options: MOOD_OPTIONS },
-  { key: 'atmosphere', label: 'Atmosphere', options: ATMOSPHERE_OPTIONS },
+  { key: 'mood', label: 'Mood', options: MOOD_OPTIONS,
+    hint: 'The feeling of the picture - cozy, peaceful, mysterious...' },
+  { key: 'subject', label: 'Subject', options: SUBJECT_OPTIONS,
+    hint: 'What the picture is of - a frog, a castle, a fox...' },
+  { key: 'lighting', label: 'Lighting', options: LIGHTING_OPTIONS,
+    hint: 'How the scene is lit - soft morning light, golden hour, moonlight...' },
+  { key: 'setting', label: 'Setting', options: SETTING_OPTIONS,
+    hint: 'Where the scene takes place - a forest, a city street, a beach...' },
+  { key: 'mode', label: 'Mode', options: MODES,
+    hint: 'A ready-made recipe that shapes the whole prompt, like Minimalist or Cinematic.' },
+  { key: 'style', label: 'Style', options: STYLE_OPTIONS,
+    hint: 'The art style - watercolour, oil painting, anime...' },
+  { key: 'color', label: 'Colour', options: COLOR_OPTIONS,
+    hint: 'The colour palette the picture uses.' },
+  { key: 'atmosphere', label: 'Atmosphere', options: ATMOSPHERE_OPTIONS,
+    hint: 'The air of the scene - foggy, starry, rainy...' },
 ];
+
+// Same split as the desktop sidebar: the four everyday rows stay up front
+// (Mood, Subject, Lighting, Setting) and the rest sit under More options.
+const MAIN_ROWS = ROWS.filter((row) => ['mood', 'subject', 'lighting', 'setting'].includes(row.key));
+const MORE_ROWS = ROWS.filter((row) => !MAIN_ROWS.includes(row));
 
 // Row key -> its bank list, for the Christmas pack's Randomise draw.
 const ROW_OPTIONS = Object.fromEntries(
@@ -192,6 +207,9 @@ export default function PromptBuilderScreen() {
   // tree frog on branch"). Persisted.
   const [subjectLiteral, setSubjectLiteral] = useState(false);
   const [xmasPack, setXmasPack] = useState(false);
+  // Desktop-style "More options": Mode, Style, Colour and Atmosphere start
+  // tucked away so the first screen is four rows instead of eight.
+  const [moreOpen, setMoreOpen] = useState(false);
 
   // Prompt check sheet + a strengthened-prompt override. The override is what
   // "Use this prompt" sends instead of the composed text; Reset clears it.
@@ -333,6 +351,9 @@ export default function PromptBuilderScreen() {
   const unsetSlots = recipe
     ? recipeSlots(recipe).filter((slot) => !String(recipeValues[slot] || '').trim())
     : [];
+  // How many of the tucked-away rows hold a value - shown beside More options
+  // so a pick made in there is never forgotten.
+  const moreSetCount = MORE_ROWS.filter((row) => String(selection[row.key] || '').trim()).length;
 
   const setValue = (key, value) => setSelection((current) => ({ ...current, [key]: value }));
   const setRecipeValue = (key, value) =>
@@ -368,6 +389,7 @@ export default function PromptBuilderScreen() {
       }
       return {
         title: row.label,
+        hint: row.hint,
         options: xmasPack ? filterPackOptions(row.key, row.options) : row.options,
         value: selection[row.key],
         recentKey: `row:${row.key}`,
@@ -757,6 +779,31 @@ export default function PromptBuilderScreen() {
     setSheet({ kind: 'row', key: row.key });
   };
 
+  // One option row (label left, current pick + chevron right). Shared by the
+  // everyday rows and the tucked-away More options rows so they always match.
+  const renderRow = (row) => {
+    const value = selection[row.key];
+    return (
+      <Pressable
+        key={row.key}
+        style={styles.row}
+        onPress={() => openRow(row)}
+        accessibilityRole="button"
+      >
+        <Text style={styles.rowLabel}>{row.label}</Text>
+        <View style={styles.rowValueWrap}>
+          <Text
+            style={[styles.rowValue, !value && styles.rowValueEmpty]}
+            numberOfLines={1}
+          >
+            {value || 'Any'}
+          </Text>
+          <Text style={styles.rowChevron}>▸</Text>
+        </View>
+      </Pressable>
+    );
+  };
+
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -778,6 +825,21 @@ export default function PromptBuilderScreen() {
             ? 'Pick a value for each slot, type your own, or roll them all. Anything you leave unset simply drops out of the sentence.'
             : 'Tap a row to choose, or type your own value in the sheet. Anything left unset is simply left out of the prompt.'}
         </Text>
+
+        {/* Surprise me is the one way to roll a random prompt here, so it gets
+            a full-width button right at the top - the same place the desktop
+            sidebar gives it. In a recipe it fills every slot (Roll all). */}
+        <Pressable
+          style={styles.surpriseButton}
+          onPress={recipe ? rollAll : randomise}
+          disabled={recipe ? !recipeIsUsable(recipe) : false}
+          accessibilityRole="button"
+          accessibilityLabel={recipe ? 'Roll all slots' : 'Surprise me - fill the rows with random picks'}
+        >
+          <Text style={styles.surpriseButtonText}>
+            {recipe ? (recipeIsUsable(recipe) ? '🎲 Roll all' : 'Ready to use') : xmasPack ? '🎄 Surprise me' : '🎲 Surprise me'}
+          </Text>
+        </Pressable>
 
         {/* The Christmas pack switch lives here, where it applies: on, every
             picker below narrows to festive options and Randomise stays inside
@@ -827,28 +889,50 @@ export default function PromptBuilderScreen() {
             })}
           </>
         ) : (
-          ROWS.map((row) => {
-          const value = selection[row.key];
-          return (
+          <>
+            {MAIN_ROWS.map(renderRow)}
+            {/* Mode, Style, Colour and Atmosphere start tucked under this row,
+                the same way the desktop sidebar hides them behind More options.
+                The count shows picks made in there so they are not forgotten. */}
             <Pressable
-              key={row.key}
               style={styles.row}
-              onPress={() => openRow(row)}
+              onPress={() => setMoreOpen((open) => !open)}
               accessibilityRole="button"
+              accessibilityState={{ expanded: moreOpen }}
+              accessibilityLabel="More options"
             >
-              <Text style={styles.rowLabel}>{row.label}</Text>
+              <Text style={styles.rowLabel}>More options</Text>
               <View style={styles.rowValueWrap}>
-                <Text
-                  style={[styles.rowValue, !value && styles.rowValueEmpty]}
-                  numberOfLines={1}
-                >
-                  {value || 'Any'}
-                </Text>
-                <Text style={styles.rowChevron}>▸</Text>
+                {moreSetCount > 0 ? (
+                  <Text style={styles.rowValue}>{moreSetCount} set</Text>
+                ) : null}
+                <Text style={styles.rowChevron}>{moreOpen ? '▾' : '▸'}</Text>
               </View>
             </Pressable>
-          );
-        })
+            {moreOpen ? (
+              <>
+                {MORE_ROWS.map(renderRow)}
+                {/* Desktop's "Keep Typed Subject Literal": on, the Subject row's
+                    text is used verbatim; off, bank aliases enrich it ("tree frog"
+                    -> "detailed tree frog on branch"). Persisted across visits. */}
+                <Pressable
+                  style={styles.subjectLockRow}
+                  onPress={toggleSubjectLiteral}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: subjectLiteral }}
+                >
+                  <Text style={styles.subjectLockText}>
+                    Keep subject literal: {subjectLiteral ? 'On' : 'Off'}
+                  </Text>
+                  <Text style={styles.subjectLockHint}>
+                    {subjectLiteral
+                      ? 'Your subject reaches the prompt exactly as picked.'
+                      : 'Bank aliases enrich the subject, e.g. "tree frog" -> "detailed tree frog on branch".'}
+                  </Text>
+                </Pressable>
+              </>
+            ) : null}
+          </>
         )}
 
         {/* Recipes and Sessions are power features, so they sit below the
@@ -927,47 +1011,19 @@ export default function PromptBuilderScreen() {
           </Pressable>
         )}
 
-        {/* Desktop's "Keep Typed Subject Literal": on, the Subject row's text
-            is used verbatim; off, bank aliases enrich it ("tree frog" ->
-            "detailed tree frog on branch"). Persisted across visits. */}
-        <Pressable
-          style={styles.subjectLockRow}
-          onPress={toggleSubjectLiteral}
-          accessibilityRole="button"
-          accessibilityState={{ selected: subjectLiteral }}
-        >
-          <Text style={styles.subjectLockText}>
-            Keep subject literal: {subjectLiteral ? 'On' : 'Off'}
-          </Text>
-          <Text style={styles.subjectLockHint}>
-            {subjectLiteral
-              ? 'Your subject reaches the prompt exactly as picked.'
-              : 'Bank aliases enrich the subject, e.g. "tree frog" -> "detailed tree frog on branch".'}
-          </Text>
-        </Pressable>
-
         {/* Prompt check audits the composed prompt against the rows - normal
             mode only, since a recipe's slots are not the row selection. */}
-        {!recipe && (
-          <Pressable
-            style={[styles.secondaryButton, styles.checkButton]}
-            onPress={() => setCheckOpen(true)}
-          >
-            <Text style={styles.secondaryButtonText}>Check prompt</Text>
-          </Pressable>
-        )}
-
         <View style={styles.buttonRow}>
-          <Pressable
-            style={styles.secondaryButton}
-            onPress={recipe ? rollAll : randomise}
-            disabled={recipe ? !recipeIsUsable(recipe) : false}
-          >
-            <Text style={styles.secondaryButtonText}>
-              {recipe ? (recipeIsUsable(recipe) ? '🎲 Roll all' : 'Ready to use') : xmasPack ? '🎄 Randomise' : '🎲 Randomise'}
-            </Text>
-          </Pressable>
-          <Pressable style={styles.secondaryButton} onPress={clearAll}>
+          {!recipe && (
+            <Pressable
+              style={styles.secondaryButton}
+              onPress={() => setCheckOpen(true)}
+              accessibilityRole="button"
+            >
+              <Text style={styles.secondaryButtonText}>Check prompt</Text>
+            </Pressable>
+          )}
+          <Pressable style={styles.secondaryButton} onPress={clearAll} accessibilityRole="button">
             <Text style={styles.secondaryButtonText}>Clear all</Text>
           </Pressable>
         </View>
@@ -1022,6 +1078,9 @@ export default function PromptBuilderScreen() {
               {activeSheet && (
                 <>
                   <Text style={styles.sheetTitle}>{activeSheet.title}</Text>
+                  {activeSheet.hint ? (
+                    <Text style={styles.sheetHint}>{activeSheet.hint}</Text>
+                  ) : null}
                   <View style={styles.customEntry}>
                     <TextInput
                       style={styles.customInput}
@@ -1638,8 +1697,20 @@ const styles = themedStyles(() => ({
     lineHeight: 17,
     textAlign: 'center',
   },
-  checkButton: {
-    marginBottom: spacing.sm,
+  surpriseButton: {
+    backgroundColor: colors.control,
+    borderColor: colors.accent,
+    borderWidth: 1,
+    borderRadius: radii.md,
+    paddingVertical: 14,
+    alignItems: 'center',
+    marginBottom: spacing.md,
+  },
+  surpriseButtonText: {
+    color: colors.accent,
+    fontSize: 15,
+    fontWeight: '800',
+    textAlign: 'center',
   },
   checkSheet: {
     maxHeight: '75%',
@@ -1836,6 +1907,15 @@ const styles = themedStyles(() => ({
     color: colors.text,
     fontSize: 16,
     fontWeight: '800',
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.xs,
+  },
+  // One-line plain-English hint for the row whose sheet is open (desktop's
+  // hover hints, shown here where there is no hover to rely on).
+  sheetHint: {
+    color: colors.muted,
+    fontSize: 13,
+    lineHeight: 18,
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.sm,
   },

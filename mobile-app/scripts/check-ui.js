@@ -275,16 +275,50 @@ async function run() {
   });
   await settle();
 
+  // Display order: the four everyday rows up front, then the four that sit
+  // under More options (opened just below, before the loop runs).
   const ROWS = [
-    ['Mode', promptOptions.MODES],
-    ['Subject', keywordBank.SUBJECT_OPTIONS],
-    ['Setting', keywordBank.SETTING_OPTIONS],
-    ['Style', keywordBank.STYLE_OPTIONS],
-    ['Lighting', keywordBank.LIGHTING_OPTIONS],
-    ['Colour', keywordBank.COLOR_OPTIONS],
     ['Mood', keywordBank.MOOD_OPTIONS],
+    ['Subject', keywordBank.SUBJECT_OPTIONS],
+    ['Lighting', keywordBank.LIGHTING_OPTIONS],
+    ['Setting', keywordBank.SETTING_OPTIONS],
+    ['Mode', promptOptions.MODES],
+    ['Style', keywordBank.STYLE_OPTIONS],
+    ['Colour', keywordBank.COLOR_OPTIONS],
     ['Atmosphere', keywordBank.ATMOSPHERE_OPTIONS],
   ];
+  // Each row's sheet opens with a one-line plain-English hint under its title.
+  const HINTS = {
+    Mood: 'The feeling of the picture',
+    Subject: 'What the picture is of',
+    Lighting: 'How the scene is lit',
+    Setting: 'Where the scene takes place',
+    Mode: 'A ready-made recipe',
+    Style: 'The art style',
+    Colour: 'The colour palette',
+    Atmosphere: 'The air of the scene',
+  };
+
+  console.log('\nCalmer layout');
+  // Same shape as the desktop sidebar: four everyday rows first, the rest
+  // behind a More options toggle that starts closed, and Surprise me as a
+  // full-width button at the top.
+  check('More options: starts closed', row(renderer, 'More options') !== null && row(renderer, 'Mode') === null);
+  check(
+    'Everyday rows: Mood, Subject, Lighting and Setting are on screen',
+    ['Mood', 'Subject', 'Lighting', 'Setting'].every((label) => row(renderer, label) !== null) &&
+      row(renderer, 'Style') === null && row(renderer, 'Colour') === null && row(renderer, 'Atmosphere') === null
+  );
+  check('More options: chevron points right while closed', textOf(row(renderer, 'More options')).trim().endsWith('▸'));
+  check('Surprise me: full-width button at the top', pressableWithText(renderer.root, '🎲 Surprise me') !== null);
+  await tap(row(renderer, 'More options'));
+  check(
+    'More options: opens to show Mode, Style, Colour and Atmosphere',
+    ['Mode', 'Style', 'Colour', 'Atmosphere'].every((label) => row(renderer, label) !== null)
+  );
+  check('More options: chevron points down while open', textOf(row(renderer, 'More options')).trim().endsWith('▾'));
+  check('More options: holds Keep subject literal', textOf(renderer.toJSON()).includes('Keep subject literal'));
+  check('More options: nothing tucked is set yet', !textOf(row(renderer, 'More options')).includes('set'));
 
   console.log('\nDropdowns');
   for (const [label, expected] of ROWS) {
@@ -303,6 +337,7 @@ async function run() {
     }
     const missing = expected.filter((option) => !textOf(sheet).includes(option));
     check(`${label}: lists all ${expected.length} options`, missing.length === 0, `missing ${missing.slice(0, 3)}`);
+    check(`${label}: sheet opens with a plain-English hint`, textOf(sheet).includes(HINTS[label]));
     check(`${label}: offers a typed value`, all(sheet, 'TextInput').length >= 1);
     check(`${label}: offers a clear entry`, pressableWithText(sheet, 'Clear this choice') !== null);
 
@@ -367,12 +402,20 @@ async function run() {
   await tap(pressableWithText(modal(renderer), 'Clear this choice'));
 
   console.log('\nClear all and remembering');
-  await tap(pressableStartingWith(renderer.root, '🎲 Randomise'));
+  await tap(pressableWithText(renderer.root, '🎲 Surprise me'));
   const filled = ROWS.filter(([label]) => !textOf(row(renderer, label)).includes('Any'));
-  check('Randomise: fills every row', filled.length === 8, `filled ${filled.length}`);
+  check('Surprise me: fills every row', filled.length === 8, `filled ${filled.length}`);
+
+  await tap(row(renderer, 'More options'));
+  check('More options: closing hides the tucked rows', row(renderer, 'Mode') === null && row(renderer, 'Mood') !== null);
+  check('More options: shows how many tucked rows are set', textOf(row(renderer, 'More options')).includes('4 set'));
+  check('More options: Surprise me can still be tapped while closed', pressableWithText(renderer.root, '🎲 Surprise me') !== null);
+  await tap(row(renderer, 'More options'));
+  check('More options: reopening brings the picks back', textOf(row(renderer, 'Mode')).trim() !== 'ModeAny▸');
 
   await tap(pressableWithText(renderer.root, 'Clear all'));
   check('Clear all: empties every row', ROWS.every(([label]) => textOf(row(renderer, label)).includes('Any')));
+  check('Clear all: the More options count clears too', !textOf(row(renderer, 'More options')).includes('set'));
   check('Clear all: offers an undo', pressableWithText(renderer.root, 'Undo') !== null);
   await tap(pressableWithText(renderer.root, 'Undo'));
   check('Undo: restores every row', ROWS.every(([label]) => !textOf(row(renderer, label)).includes('Any')));
@@ -436,7 +479,7 @@ async function run() {
   await settle();
 
   const rowBackground = () => {
-    const style = row(renderer, 'Mode').props.style;
+    const style = row(renderer, 'Mood').props.style;
     const list = Array.isArray(style) ? style : [style];
     return list.filter(Boolean).map((entry) => entry.backgroundColor).find(Boolean);
   };

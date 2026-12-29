@@ -55,7 +55,7 @@ Goal (from the plan): make the power screen friendlier without removing anything
 3. **Collapse by default**: Recipes and Sessions sections start closed; must keep a one-tap way to open them.
 
 Constraints / strings tests rely on (do not rename): `Recipe`, `Sessions`, `Preview`, `Check prompt`, `Use this prompt`, `Clear all`, `Cleared everything.`, `Recent`, `Recipes`, `Save recipe`, `Yours`, `Prompt check`, `Strengthen suggestions`, `Use strengthened prompt`, `Randomise` / `Roll all` (Christmas pack), `rowChevron`.
-Relevant suites: `check:ui` (**139 checks**, mounts Build: every dropdown, filter, recents, undo, recipes, live theme switch), `check:builder`, `check:recipes`, `check:recipelib`, `check:recipetransfer`, `check:sessions`, `check:pins`, `check:christmas`, `check:promptquality`, `check:keyword-bank` (scans source text). If `check:ui`'s count changes, update the README row for `npm run check:ui`.
+Relevant suites: `check:ui` (**160 checks**, mounts Build: every dropdown, filter, recents, undo, recipes, live theme switch), `check:builder`, `check:recipes`, `check:recipelib`, `check:recipetransfer`, `check:sessions`, `check:pins`, `check:christmas`, `check:promptquality`, `check:keyword-bank` (scans source text). If `check:ui`'s count changes, update the README row for `npm run check:ui`.
 
 ### 4.2 U7 follow-up — Consolidate the Gallery header
 
