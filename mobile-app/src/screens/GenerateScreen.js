@@ -55,7 +55,7 @@ import {
   saveSession,
   sessionGenerateFields,
 } from '../services/sessionStore';
-import { colors, radii, spacing, themedStyles, useTheme } from '../theme';
+import { colors, layout, radii, spacing, themedStyles, useTheme } from '../theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { IDEAS, FAVORITES_KEY } from '../services/promptLibrary';
 import { surprisePrompt } from '../services/promptComposer';
@@ -99,9 +99,6 @@ export default function GenerateScreen() {
   // the AI Engine section can explain an empty list instead of just being blank.
   const [providersError, setProvidersError] = useState(null);
   const [providersBusy, setProvidersBusy] = useState(false);
-  // Engine chips start folded into one row that names the current engine;
-  // tapping the row opens the chips (default stays collapsed).
-  const [engineOpen, setEngineOpen] = useState(false);
   const [byok, setByok] = useState({ gemini: false, huggingface: false, replicate: false });
   const [recent, setRecent] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -160,6 +157,7 @@ export default function GenerateScreen() {
   // One-line "what is set" summary for the collapsed More options row.
   const moreSummary = [
     preset.label,
+    selectedProvider ? selectedProvider.name : 'Default engine',
     negative.trim() ? 'avoid set' : 'no avoid',
     seedInput.trim() ? `seed ${seedInput.trim()}` : 'no seed',
   ].join(' · ');
@@ -716,6 +714,24 @@ export default function GenerateScreen() {
     }
   };
 
+  // Web: Ctrl+Enter (or Cmd+Enter) in the prompt box sends the prompt - the
+  // usual shortcut in a form with a multiline box. Enter on its own still
+  // starts a new line, as it always did. On the phone this does nothing.
+  const handlePromptKeyPress = (event) => {
+    if (Platform.OS !== 'web' || !event) {
+      return;
+    }
+    const native = event.nativeEvent || event;
+    const key = native.key || event.key;
+    const withModifier = !!(native.ctrlKey || native.metaKey || event.ctrlKey || event.metaKey);
+    if (key === 'Enter' && withModifier) {
+      if (typeof event.preventDefault === 'function') {
+        event.preventDefault();
+      }
+      generate();
+    }
+  };
+
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -736,32 +752,18 @@ export default function GenerateScreen() {
           maxLength={600}
           value={prompt}
           onChangeText={setPrompt}
+          onKeyPress={handlePromptKeyPress}
           placeholder="e.g. A serene frog pond at dusk, pastel colors"
           placeholderTextColor={colors.muted}
         />
-        <Text style={styles.charCount}>{prompt.length}/600</Text>
-
-        <Pressable
-          style={styles.buildRow}
-          onPress={() => navigation.navigate('Build')}
-        >
-          <Text style={styles.buildRowText}>🧩 Build a prompt from options</Text>
-          <Text style={styles.buildRowChevron}>▸</Text>
-        </Pressable>
-
-        <Pressable
-          style={styles.buildRow}
-          onPress={() => setSessionsOpen(true)}
-        >
-          <Text style={styles.buildRowText}>
-            {sessions.length > 0 ? `🗂 Sessions (${sessions.length})` : '🗂 Sessions'}
-          </Text>
-          <Text style={styles.buildRowChevron}>▸</Text>
-        </Pressable>
+        <Text style={styles.charCount}>
+          {Platform.OS === 'web' ? 'Ctrl+Enter to generate · ' : ''}
+          {prompt.length}/600
+        </Text>
 
         <View style={styles.promptActions}>
           <Pressable style={styles.pillButton} onPress={surpriseMe}>
-            <Text style={styles.pillButtonText}>🎲 Surprise me</Text>
+            <Text style={styles.pillButtonText}>🎲 Random prompt</Text>
           </Pressable>
           {prompt.trim().length >= 3 && (
             <Pressable
@@ -783,116 +785,23 @@ export default function GenerateScreen() {
           )}
         </View>
 
-        {/* The engine chips used to sit open above More options, which made the
-            top of Generate read like a settings page. The current engine stays
-            visible in one row; the chips open on tap. */}
-        {providers.length > 0 ? (
-          <>
-            <Pressable
-              style={[styles.moreToggle, styles.engineToggle]}
-              onPress={() => setEngineOpen((open) => !open)}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: engineOpen }}
-              accessibilityLabel={`AI Engine: ${selectedProvider ? selectedProvider.name : 'default'}`}
-            >
-              <View style={styles.moreToggleText}>
-                <Text style={styles.moreToggleTitle}>AI Engine</Text>
-                <Text style={styles.moreSummary} numberOfLines={1}>
-                  {selectedProvider ? selectedProvider.name : 'Default'}
-                </Text>
-              </View>
-              <Text style={styles.moreChevron}>{engineOpen ? '\u25BE' : '\u25B8'}</Text>
-            </Pressable>
-            {engineOpen && (
-              <View style={styles.engineBody}>
-          <View style={[styles.presets, styles.engineChips]}>
-            {providers.map((provider) => {
-              const usable = isUsable(provider);
-              return (
-                <Pressable
-                  key={provider.id}
-                  onPress={() => {
-                    if (!usable) {
-                      // A locked engine explains itself instead of eating the
-                      // tap. The selected engine is unchanged and the saved
-                      // preference is left alone - this is help, not a
-                      // silent downgrade.
-                      setByokHelpVisible(true);
-                      return;
-                    }
-                    setProviderId(provider.id);
-                    // A deliberate tap answers any earlier "we used the free
-                    // engine instead" note, and is remembered for next time.
-                    setEngineNotice(null);
-                    saveEnginePreference(provider.id);
-                  }}
-                  style={[
-                    styles.presetChip,
-                    providerId === provider.id && styles.presetChipActive,
-                    !usable && styles.presetChipDisabled,
-                  ]}
-                  accessibilityLabel={
-                    usable
-                      ? `Use ${provider.name} engine`
-                      : `${provider.name} engine needs your own key - tap to see how`
-                  }
-                >
-                  <Text
-                    style={[
-                      styles.presetText,
-                      providerId === provider.id && styles.presetTextActive,
-                      !usable && styles.presetTextDisabled,
-                    ]}
-                  >
-                    {provider.name}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-                {selectedProvider && (
-                  <Text style={styles.providerHint}>{selectedProvider.description}</Text>
-                )}
-                {providers.some((p) => !isUsable(p)) && (
-                  <Text style={styles.engineHint}>
-                    Greyed engines need your own key - tap one to see how.
-                  </Text>
-                )}
-              </View>
-            )}
-          </>
-        ) : providersError ? (
-          <View style={styles.engineErrorCard}>
-            <Text style={styles.engineErrorTitle}>
-              {providersError.offline ? 'No internet connection' : 'Could not load the engines'}
-            </Text>
-            <Text style={styles.engineErrorText}>
-              {providersError.offline
-                ? 'Check your Wi-Fi or turn off airplane mode.'
-                : 'The server had a problem - try again in a moment.'}
-            </Text>
-            <Pressable
-              style={[styles.engineRetryButton, providersBusy && styles.saveButtonBusy]}
-              onPress={loadProviders}
-              disabled={providersBusy}
-            >
-              {providersBusy ? (
-                <ActivityIndicator color={colors.bg} />
-              ) : (
-                <Text style={styles.engineRetryText}>Retry</Text>
-              )}
-            </Pressable>
-          </View>
-        ) : null}
-        {providers.length > 0 && engineNotice && (
-          <Text style={styles.engineNotice}>{engineNotice}</Text>
-        )}
+        <Pressable
+          style={styles.buildRow}
+          onPress={() => navigation.navigate('Build')}
+        >
+          <Text style={styles.buildRowText}>🧩 Build a prompt from options</Text>
+          <Text style={styles.buildRowChevron}>▸</Text>
+        </Pressable>
 
-        {/* Size, Avoid and Seed used to push the action below the fold, so they
-            now live behind one collapsed row that states what is set. */}
+        {/* Size, engine, Avoid and Seed used to push the action below the
+            fold, so they live behind one folded row that says what is set.
+            The top of the screen is now just the prompt box, its two pills
+            and the Build row. */}
         <Pressable
           style={styles.moreToggle}
           onPress={() => setMoreOpen((open) => !open)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: moreOpen }}
         >
           <View style={styles.moreToggleText}>
             <Text style={styles.moreToggleTitle}>More options</Text>
@@ -907,6 +816,92 @@ export default function GenerateScreen() {
 
         {moreOpen && (
           <View style={styles.moreBody}>
+            {/* AI engine: it used to be its own row above More options; it is
+                a setting like the size, so it sits first inside the fold. */}
+            <Text style={styles.sectionLabel}>AI Engine</Text>
+            {providers.length > 0 ? (
+              <>
+                <View style={styles.presets}>
+                  {providers.map((provider) => {
+                    const usable = isUsable(provider);
+                    return (
+                      <Pressable
+                        key={provider.id}
+                        onPress={() => {
+                          if (!usable) {
+                            // A locked engine explains itself instead of eating the
+                            // tap. The selected engine is unchanged and the saved
+                            // preference is left alone - this is help, not a
+                            // silent downgrade.
+                            setByokHelpVisible(true);
+                            return;
+                          }
+                          setProviderId(provider.id);
+                          // A deliberate tap answers any earlier "we used the free
+                          // engine instead" note, and is remembered for next time.
+                          setEngineNotice(null);
+                          saveEnginePreference(provider.id);
+                        }}
+                        style={[
+                          styles.presetChip,
+                          providerId === provider.id && styles.presetChipActive,
+                          !usable && styles.presetChipDisabled,
+                        ]}
+                        accessibilityLabel={
+                          usable
+                            ? `Use ${provider.name} engine`
+                            : `${provider.name} engine needs your own key - tap to see how`
+                        }
+                      >
+                        <Text
+                          style={[
+                            styles.presetText,
+                            providerId === provider.id && styles.presetTextActive,
+                            !usable && styles.presetTextDisabled,
+                          ]}
+                        >
+                          {provider.name}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                {selectedProvider && (
+                  <Text style={styles.providerHint}>{selectedProvider.description}</Text>
+                )}
+                {providers.some((p) => !isUsable(p)) && (
+                  <Text style={styles.engineHint}>
+                    Greyed engines need your own key - tap one to see how.
+                  </Text>
+                )}
+              </>
+            ) : providersError ? (
+              <View style={styles.engineErrorCard}>
+                <Text style={styles.engineErrorTitle}>
+                  {providersError.offline ? 'No internet connection' : 'Could not load the engines'}
+                </Text>
+                <Text style={styles.engineErrorText}>
+                  {providersError.offline
+                    ? 'Check your Wi-Fi or turn off airplane mode.'
+                    : 'The server had a problem - try again in a moment.'}
+                </Text>
+                <Pressable
+                  style={[styles.engineRetryButton, providersBusy && styles.saveButtonBusy]}
+                  onPress={loadProviders}
+                  disabled={providersBusy}
+                >
+                  {providersBusy ? (
+                    <ActivityIndicator color={colors.bg} />
+                  ) : (
+                    <Text style={styles.engineRetryText}>Retry</Text>
+                  )}
+                </Pressable>
+              </View>
+            ) : null}
+            {providers.length > 0 && engineNotice && (
+              <Text style={styles.engineNotice}>{engineNotice}</Text>
+            )}
+
             <Text style={styles.sectionLabel}>Size</Text>
             <View style={styles.presets}>
               {SIZE_PRESETS.map((item) => (
@@ -1284,6 +1279,19 @@ export default function GenerateScreen() {
               </Pressable>
             ))}
         </View>
+
+        {/* Sessions save and restore a whole setup (prompt, engine, size,
+            seed) - a power feature, so it sits down here with the prompt
+            browsing instead of pushing the prompt box down the page. */}
+        <Pressable
+          style={styles.buildRow}
+          onPress={() => setSessionsOpen(true)}
+        >
+          <Text style={styles.buildRowText}>
+            {sessions.length > 0 ? `🗂 Sessions (${sessions.length})` : '🗂 Sessions'}
+          </Text>
+          <Text style={styles.buildRowChevron}>▸</Text>
+        </Pressable>
       </ScrollView>
 
       {/* Pinned to the bottom of the screen (a sibling of the scroll view, so
@@ -1354,6 +1362,10 @@ const styles = themedStyles(() => ({
   },
   content: {
     padding: spacing.lg,
+    // Centred reading column on a wide window; no effect on a phone.
+    width: '100%',
+    maxWidth: layout.contentMaxWidth + spacing.lg * 2,
+    alignSelf: 'center',
   },
   sectionLabel: {
     color: colors.muted,
@@ -1676,6 +1688,7 @@ const styles = themedStyles(() => ({
     borderRadius: radii.md,
     paddingHorizontal: spacing.md,
     paddingVertical: 13,
+    marginTop: spacing.sm,
   },
   moreToggleText: {
     flex: 1,
@@ -1697,24 +1710,17 @@ const styles = themedStyles(() => ({
     fontWeight: '700',
   },
   moreBody: {
-    marginTop: spacing.lg,
-  },
-  // AI Engine row: one folded row that names the current engine, with the
-  // chips and hints opening inside engineBody when tapped.
-  engineToggle: {
-    marginBottom: spacing.md,
-  },
-  engineBody: {
-    marginBottom: spacing.sm,
-  },
-  engineChips: {
-    marginBottom: spacing.sm,
+    marginTop: spacing.sm,
   },
   generateButton: {
     backgroundColor: colors.accent,
     borderRadius: radii.md,
     paddingVertical: 16,
     alignItems: 'center',
+    // Same reading column as the form above it, on a wide window.
+    width: '100%',
+    maxWidth: layout.contentMaxWidth,
+    alignSelf: 'center',
   },
   generateButtonDisabled: {
     opacity: 0.6,
@@ -1746,6 +1752,9 @@ const styles = themedStyles(() => ({
     justifyContent: 'center',
     gap: spacing.sm,
     marginTop: spacing.sm,
+    width: '100%',
+    maxWidth: layout.contentMaxWidth,
+    alignSelf: 'center',
   },
   loadingHint: {
     color: colors.muted,

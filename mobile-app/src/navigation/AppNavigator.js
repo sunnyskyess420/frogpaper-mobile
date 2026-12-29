@@ -18,11 +18,12 @@
 // dice, the build puzzle piece and the star. Every tab has an
 // accessibility label so screen readers do not have to read the glyph
 // aloud.
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Platform, Text, useWindowDimensions } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { colors, useTheme } from '../theme';
+import { saveLastTab, webStartTab } from '../services/lastTab';
 import GalleryScreen from '../screens/GalleryScreen';
 import GenerateScreen from '../screens/GenerateScreen';
 import DetailScreen from '../screens/DetailScreen';
@@ -78,9 +79,45 @@ function TabsNavigator() {
   useTheme();
   const { width } = useWindowDimensions();
   const isDesktop = Platform.OS === 'web' && width >= 768;
+  // The phone app opens on Home. The web app opens on the tab the visitor
+  // used last, and on Generate for a fresh visit: people who open the web
+  // app came to make a wallpaper, and Home is a sparse welcome page. The
+  // saved name is read before the navigator mounts, so initialRouteName is
+  // still honoured (it is only read on the first render).
+  const [startTab, setStartTab] = useState(Platform.OS === 'web' ? null : 'Home');
+  useEffect(() => {
+    if (Platform.OS !== 'web') {
+      return undefined;
+    }
+    let cancelled = false;
+    webStartTab()
+      .then((tab) => {
+        if (!cancelled) {
+          setStartTab(tab);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setStartTab('Generate');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  if (!startTab) {
+    return null;
+  }
   return (
     <Tabs.Navigator
-      initialRouteName="Home"
+      initialRouteName={startTab}
+      screenListeners={({ route }) => ({
+        focus: () => {
+          if (Platform.OS === 'web') {
+            saveLastTab(route.name);
+          }
+        },
+      })}
       screenOptions={({ route }) => ({
         ...headerOptions(),
         tabBarActiveTintColor: colors.accent,

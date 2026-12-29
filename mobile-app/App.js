@@ -9,6 +9,7 @@ import { ThemeProvider, colors, useTheme } from './src/theme';
 import { initSentry } from './src/services/sentry';
 import { initErrorLog } from './src/services/errorLog';
 import { initRecipeStore } from './src/services/recipeStore';
+import { initPwaInstall } from './src/services/pwaInstall';
 import { hasSeenWelcome, markWelcomeSeen } from './src/services/firstRun';
 import WelcomeTutorial from './src/components/WelcomeTutorial';
 
@@ -60,6 +61,9 @@ function AppShell() {
   useEffect(() => {
     initErrorLog().catch(() => {});
     initRecipeStore().catch(() => {});
+    // Web only: starts listening for the browser's install offer before the
+    // Settings screen is opened, so its Install app card already knows.
+    initPwaInstall();
     hasSeenWelcome()
       .then((seen) => {
         if (!seen) {

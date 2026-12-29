@@ -83,7 +83,7 @@ import {
 } from '../services/promptPrefs';
 import { christmasCombo, filterPackOptions } from '../services/christmasPack';
 import { promptCheck } from '../services/promptAudit';
-import { colors, radii, spacing, themedStyles, useTheme } from '../theme';
+import { colors, layout, radii, spacing, themedStyles, useTheme } from '../theme';
 
 // The eight rows, in the order they read best as a sentence: the four
 // everyday rows first, the rest under More options. Every row opens the same
@@ -1515,6 +1515,10 @@ const styles = themedStyles(() => ({
   },
   content: {
     padding: spacing.lg,
+    // Centred reading column on a wide window; no effect on a phone.
+    width: '100%',
+    maxWidth: layout.contentMaxWidth + spacing.lg * 2,
+    alignSelf: 'center',
   },
   intro: {
     color: colors.muted,
@@ -1853,6 +1857,10 @@ const styles = themedStyles(() => ({
     borderRadius: radii.md,
     paddingVertical: 15,
     alignItems: 'center',
+    // Same reading column as the form above it, on a wide window.
+    width: '100%',
+    maxWidth: layout.contentMaxWidth,
+    alignSelf: 'center',
   },
   primaryButtonDisabled: {
     opacity: 0.5,

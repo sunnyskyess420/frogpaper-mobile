@@ -25,7 +25,7 @@ import {
   deletePromptFromHistory,
   listPromptHistory,
 } from '../services/promptHistory';
-import { colors, FIXED, radii, spacing, themedStyles, useTheme } from '../theme';
+import { colors, FIXED, layout, radii, spacing, themedStyles, useTheme } from '../theme';
 
 export default function HistoryScreen() {
   // Colours live in the themed styles below; this re-renders on a switch.
@@ -334,6 +334,10 @@ const styles = themedStyles(() => ({
   },
   listContent: {
     padding: spacing.lg,
+    // Centred reading column on a wide window; no effect on a phone.
+    width: '100%',
+    maxWidth: layout.contentMaxWidth + spacing.lg * 2,
+    alignSelf: 'center',
   },
   headerBlock: {
     marginBottom: spacing.md,

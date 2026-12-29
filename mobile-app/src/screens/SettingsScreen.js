@@ -54,7 +54,13 @@ import { resetWelcome } from '../services/firstRun';
 import { RELEASES_URL, runningVersion } from '../services/updateCheck';
 import { refreshUpdateIfStale } from '../services/updateState';
 import { apkInstallSupported, installUpdate } from '../services/apkUpdate';
-import { colors, radii, spacing, themedStyles, useTheme } from '../theme';
+import {
+  canPromptInstall,
+  isStandalone,
+  promptInstall,
+  subscribePwaInstall,
+} from '../services/pwaInstall';
+import { colors, layout, radii, spacing, themedStyles, useTheme } from '../theme';
 
 // One source of truth: app.json's version. The About summary used to be a
 // hardcoded string, which sat at 1.9.39 for several releases after the app had
@@ -791,11 +797,14 @@ export default function SettingsScreen() {
       : "Shows the list from the backend. That storage is wiped by every deploy, so the phone copy is the safer default.";
 
   // Which cards are expanded. Everyday settings start open; the technical
-  // Connection is open by default so the live backend state is visible at a
-  // glance.
+  // Every card starts folded: the header line already says what is set, so
+  // the screen reads as a short list until you pick something to change. The
+  // Connection card (the old first-open panel with the raw server address)
+  // is folded like the rest - the address lives in About & diagnostics.
   const [openCards, setOpenCards] = useState({
-    connection: true,
+    connection: false,
     appearance: false,
+    install: false,
     wallpaper: false,
     backup: false,
     offline: false,
@@ -803,6 +812,33 @@ export default function SettingsScreen() {
     help: false,
     about: false,
   });
+
+  // Web only: the browser's install offer. It can arrive after this screen
+  // has mounted, so the card follows the service instead of reading it once.
+  const [installOffer, setInstallOffer] = useState(() => canPromptInstall());
+  const [pwaInstalled, setPwaInstalled] = useState(() => isStandalone());
+  const [installNotice, setInstallNotice] = useState(null);
+  useEffect(() => {
+    if (Platform.OS !== 'web') {
+      return undefined;
+    }
+    setInstallOffer(canPromptInstall());
+    setPwaInstalled(isStandalone());
+    return subscribePwaInstall(() => {
+      setInstallOffer(canPromptInstall());
+      setPwaInstalled(isStandalone());
+    });
+  }, []);
+  const runInstall = async () => {
+    const outcome = await promptInstall();
+    if (outcome === 'accepted') {
+      setInstallNotice('Installed - look for FrogPaper in your apps or on your home screen.');
+    } else if (outcome === 'dismissed') {
+      setInstallNotice('Install cancelled. You can install any time from here.');
+    } else {
+      setInstallNotice("This browser did not offer a one-tap install - use its menu instead.");
+    }
+  };
 
   // The Generate screen's locked-engine help sheet sends `openCard: 'keys'`
   // so the user lands on the right card without hunting. This runs once per
@@ -1204,31 +1240,41 @@ export default function SettingsScreen() {
 
       <SettingsCard
         title="Connection"
-        summary={state.loading ? 'Checking…' : online ? 'Connected' : 'Backend unreachable'}
+        summary={state.loading ? 'Checking…' : online ? 'Connected' : "Can't reach the server"}
         summaryDotStyle={
           state.loading ? styles.dotChecking : online ? styles.dotOnline : styles.dotOffline
         }
         open={openCards.connection}
         onPress={() => toggleCard('connection')}
       >
+        {/* Plain words only: the server address and version live in About &
+            diagnostics for anyone who needs them. There is nothing to set
+            up on this card - the button just asks the server again. */}
         <View style={styles.row}>
           <View style={[styles.dot, online ? styles.dotOnline : styles.dotOffline]} />
           <Text style={styles.rowValue}>
             {state.loading
               ? 'Checking...'
               : online
-                ? 'Connected to backend'
-                : 'Backend unreachable'}
+                ? 'Connected - new wallpapers can be made'
+                : "Can't reach the server right now"}
           </Text>
         </View>
-        <Text style={styles.monoText}>{getBaseUrl()}</Text>
         <Text style={styles.hint}>
+          {online
+            ? 'FrogPaper asks its picture server for every new wallpaper. Nothing to set up here.'
+            : 'Wallpapers already in your gallery still work. Making a new one needs the server - try again in a moment.'}
         </Text>
-        <Pressable style={styles.button} onPress={refresh} disabled={state.loading}>
+        <Pressable
+          style={[styles.button, styles.buttonQuiet]}
+          onPress={refresh}
+          disabled={state.loading}
+          accessibilityRole="button"
+        >
           {state.loading ? (
-            <ActivityIndicator color={colors.bg} />
+            <ActivityIndicator color={colors.onControl} />
           ) : (
-            <Text style={styles.buttonText}>Re-test connection</Text>
+            <Text style={styles.buttonQuietText}>Check again</Text>
           )}
         </Pressable>
       </SettingsCard>
@@ -1278,6 +1324,37 @@ export default function SettingsScreen() {
           })}
         </View>
       </SettingsCard>
+
+      {/* Web only: install the app like a desktop or home-screen app. Hidden
+          once FrogPaper is already running as an installed app. */}
+      {Platform.OS === 'web' && !pwaInstalled ? (
+        <SettingsCard
+          title="Install app"
+          summary={
+            installOffer
+              ? 'Open FrogPaper in its own window, like an app'
+              : 'Add it from your browser menu'
+          }
+          open={openCards.install}
+          onPress={() => toggleCard('install')}
+        >
+          <Text style={styles.hint}>
+            {installOffer
+              ? 'FrogPaper opens in its own window with its own taskbar or home-screen icon. Your gallery and settings stay exactly where they are.'
+              : 'This browser has no one-tap install. Open its menu (\u22ee or \u22ef) and choose "Install FrogPaper" or "Add to Home Screen".'}
+          </Text>
+          {installOffer ? (
+            <Pressable
+              style={[styles.button, styles.buttonPrimary]}
+              onPress={runInstall}
+              accessibilityRole="button"
+            >
+              <Text style={styles.buttonTextPrimary}>Install FrogPaper</Text>
+            </Pressable>
+          ) : null}
+          {installNotice ? <Text style={styles.hint}>{installNotice}</Text> : null}
+        </SettingsCard>
+      ) : null}
 
       <SettingsCard
         title="Wallpaper"
@@ -2012,6 +2089,10 @@ const styles = themedStyles(() => ({
   },
   content: {
     padding: spacing.lg,
+    // Centred reading column on a wide window; no effect on a phone.
+    width: '100%',
+    maxWidth: layout.contentMaxWidth + spacing.lg * 2,
+    alignSelf: 'center',
   },
   sectionLabel: {
     color: colors.muted,
@@ -2222,6 +2303,20 @@ const styles = themedStyles(() => ({
   },
   buttonSecondaryText: {
     color: colors.onControl,
+    textAlign: 'center',
+  },
+  // A full-width quiet button for cards that only offer a secondary action
+  // (Connection's "Check again"): same shape as the filled button, but it
+  // does not shout as the screen's primary action.
+  buttonQuiet: {
+    backgroundColor: colors.control,
+    borderWidth: 1,
+    borderColor: colors.controlBorder,
+  },
+  buttonQuietText: {
+    color: colors.onControl,
+    fontSize: 15,
+    fontWeight: '700',
     textAlign: 'center',
   },
   chipActive: {

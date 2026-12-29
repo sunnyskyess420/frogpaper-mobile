@@ -1152,7 +1152,9 @@ export default function GalleryScreen() {
               <View style={styles.tipCard}>
                 <Text style={styles.tipText}>
                   {lastBackup === null
-                    ? 'Your gallery only lives on this device - save a backup file somewhere safe.'
+                    ? Platform.OS === 'web'
+                      ? 'Your gallery only lives in this browser - save a backup file somewhere safe.'
+                      : 'Your gallery only lives on this device - save a backup file somewhere safe.'
                     : `Last backup was ${backupDays} day${backupDays === 1 ? '' : 's'} ago - worth saving a fresh copy.`}
                 </Text>
                 <Pressable
@@ -2448,28 +2450,34 @@ const styles = themedStyles(() => ({
     fontSize: 14,
   },
   // First-run tip
+  // First-run tip and backup reminder: one slim row (sentence on the left,
+  // small button on the right) so the wallpapers stay above the fold. They
+  // used to be two orange-bordered cards stacked on top of the grid.
   tipCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: colors.card,
-    borderColor: colors.accent,
+    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: radii.md,
-    padding: spacing.md,
-    marginBottom: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    marginBottom: spacing.sm,
     gap: spacing.sm,
   },
   tipText: {
-    color: colors.accent,
+    flex: 1,
+    color: colors.muted,
     fontSize: 13,
-    lineHeight: 19,
+    lineHeight: 18,
   },
   tipButton: {
-    alignSelf: 'flex-start',
     backgroundColor: colors.control,
     borderColor: colors.controlBorder,
     borderWidth: 1,
     borderRadius: radii.sm,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: 8,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 7,
   },
   tipButtonText: {
     color: colors.onControl,

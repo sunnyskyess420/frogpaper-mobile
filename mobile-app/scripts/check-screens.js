@@ -535,8 +535,27 @@ async function homeAndSettingsShortcuts() {
     // Generate & Detail: structure-level checks (driving these screens needs
     // network mocks, so the guarantees are asserted on their source).
     const generateSource = fs.readFileSync(path.join(ROOT, 'src/screens/GenerateScreen.js'), 'utf8');
-    check('Generate: AI Engine starts folded', /const \[engineOpen, setEngineOpen\] = useState\(false\)/.test(generateSource));
-    check('Generate: engine chips render only when the row is opened', generateSource.includes('{engineOpen && ('));
+    check('Generate: AI Engine starts folded inside More options', /const \[moreOpen, setMoreOpen\] = useState\(false\)/.test(generateSource) && !generateSource.includes('engineOpen'));
+    check(
+      'Generate: engine chips render only inside the opened More options body',
+      (() => {
+        const moreIndex = generateSource.indexOf('{moreOpen && (');
+        const engineIndex = generateSource.indexOf('>AI Engine</Text>');
+        return moreIndex !== -1 && engineIndex > moreIndex;
+      })()
+    );
+    check(
+      'Generate: the top of the screen is the box, two pills, Build and More options',
+      (() => {
+        const box = generateSource.indexOf('Describe your wallpaper');
+        const build = generateSource.indexOf('Build a prompt from options');
+        const more = generateSource.indexOf('>More options</Text>');
+        const engine = generateSource.indexOf('>AI Engine</Text>');
+        return box !== -1 && build > box && more > build && engine > more;
+      })()
+    );
+    check('Generate: Ctrl+Enter sends the prompt on the web', generateSource.includes('handlePromptKeyPress') && generateSource.includes("key === 'Enter'"));
+    check('Generate: the Surprise me pill is called Random prompt', generateSource.includes('🎲 Random prompt') && !generateSource.includes('🎲 Surprise me'));
     check(
       'Generate: result primary action is Set as wallpaper',
       /styles\.resultActionPrimary,\s+styles\.resultActionWide,[\s\S]{0,160}setResultAsWallpaper/.test(generateSource)

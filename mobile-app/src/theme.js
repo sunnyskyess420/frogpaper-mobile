@@ -273,6 +273,15 @@ export const radii = {
   pill: 999,
 };
 
+// Layout tokens. A form-like screen on a wide window (the web sidebar leaves
+// about a thousand pixels of room) reads better as a centred column than as
+// rows stretched edge to edge. On a phone the window is narrower than the
+// column, so the cap does nothing there.
+export const layout = {
+  // Inner reading width of the column; screens add their own padding on top.
+  contentMaxWidth: 760,
+};
+
 // --- runtime ---------------------------------------------------------------
 
 const ThemeContext = createContext({
