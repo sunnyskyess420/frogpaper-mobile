@@ -229,7 +229,16 @@ function checkScreenWiring() {
   check('the filter chips render a count', source.includes('{tag} {count}'));
   check('the long-press sheet offers tagging', source.includes("runSheetAction('tag')"));
   check('bulk actions can tag a selection', source.includes('openTagSheet([...selected])'));
-  check('the tag sheet has an input and a Done button', source.includes('Tag this wallpaper') && source.includes('Tags for this wallpaper') && source.includes('tagSaveButton'));
+  // The long-press entry was reworded to "🏷 Tags" (23710fc) and the sheet title
+  // to "Tags for this wallpaper"; pin the labels the screen shows today.
+  check(
+    'the tag sheet has an input and a Done button',
+    source.includes("🏷 Tags") &&
+      source.includes('Tags for this wallpaper') &&
+      source.includes('Add a tag, e.g. night') &&
+      source.includes('tagSaveButton') &&
+      source.includes('tagSaveText}>Done</Text>')
+  );
   check('deletes forget their tags', source.includes('forgetImages('));
   check('Done commits a tag still in the field', source.includes('sheetAddTag(sheet)'));
   check('the tag row offers a Manage sheet', source.includes('setTagManageOpen(true)') && source.includes('tagManageOpen'));
