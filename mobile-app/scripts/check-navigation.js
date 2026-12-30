@@ -55,6 +55,28 @@ check(
   !/<Stack\.Screen\s+name="Chat"/.test(navigator)
 );
 
+// The frog mascot: large on Home and Generate, a small header mark elsewhere.
+check(
+  'the shared header options put the frog mascot at the right of every header',
+  /function headerOptions\(\)[\s\S]*?headerRight:\s*\(\)\s*=>\s*<FrogMascot variant="header"/.test(
+    navigator
+  )
+);
+for (const tab of ['Home', 'Generate']) {
+  check(
+    `the ${tab} header leaves out the small mascot (it shows the large one)`,
+    new RegExp(
+      `name="${tab}"[\\s\\S]*?headerRight:\\s*noHeaderMascot[\\s\\S]*?<Tabs\\.Screen`
+    ).test(navigator)
+  );
+}
+check(
+  'Generate shows the frog mascot at the top of its content',
+  /<ScrollView[\s\S]*?keyboardShouldPersistTaps="handled"\s*>\s*(\{\/\*[\s\S]*?\*\/\}\s*)?<FrogMascot variant="compact"/.test(
+    fs.readFileSync(path.join(ROOT, 'src', 'screens', 'GenerateScreen.js'), 'utf8')
+  )
+);
+
 for (const screen of ROOT_SCREENS) {
   const source = fs.readFileSync(
     path.join(ROOT, 'src', 'screens', screen),

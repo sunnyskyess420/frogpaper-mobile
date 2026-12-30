@@ -45,6 +45,7 @@ import { addPromptToHistory } from '../services/promptHistory';
 import NEGATIVE_PRESETS from '../data/negativePresets.json';
 import WallpaperImage from '../components/WallpaperImage';
 import ProviderFallbackNotice from '../components/ProviderFallbackNotice';
+import FrogMascot from '../components/FrogMascot';
 import ByokHelpModal from '../components/ByokHelpModal';
 import SessionSheet from '../components/SessionSheet';
 import { loadSelection } from '../services/builderMemory';
@@ -745,6 +746,9 @@ export default function GenerateScreen() {
         ]}
         keyboardShouldPersistTaps="handled"
       >
+        {/* The frog sits at the top of the page. Kept compact so the prompt
+            box below it stays above the fold on a phone. */}
+        <FrogMascot variant="compact" />
         <Text style={styles.sectionLabel}>Describe your wallpaper</Text>
         <TextInput
           style={styles.input}

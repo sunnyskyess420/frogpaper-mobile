@@ -32,6 +32,12 @@ import PromptBuilderScreen from '../screens/PromptBuilderScreen';
 import SettingsScreen from '../screens/SettingsScreen';
 import HistoryScreen from '../screens/HistoryScreen';
 import ChatScreen from '../screens/ChatScreen';
+import FrogMascot from '../components/FrogMascot';
+
+// Home and Generate show the frog large in their own content, so their
+// headers leave the small mark off. Every other page gets it from the shared
+// header options below.
+const noHeaderMascot = () => null;
 
 // Shared by the tab headers and the stack-push headers so a Build header
 // looks exactly like a Home header. colours.card is the header background,
@@ -50,6 +56,10 @@ function headerOptions() {
     headerTitleStyle: { fontWeight: '700', color: colors.accent },
     contentStyle: { backgroundColor: colors.bg },
     headerShadowVisible: false,
+    // A small frog at the right end of every header, so each page carries the
+    // mascot without changing its layout. Decorative; the back button and
+    // title stay where they were.
+    headerRight: () => <FrogMascot variant="header" />,
   };
 }
 
@@ -149,6 +159,7 @@ function TabsNavigator() {
         component={HomeScreen}
         options={{
           title: 'FrogPaper',
+          headerRight: noHeaderMascot,
           tabBarIcon: ({ focused }) => <TabGlyph focused={focused}>{'\u2302'}</TabGlyph>,
           tabBarAccessibilityLabel: 'Home',
         }}
@@ -158,6 +169,7 @@ function TabsNavigator() {
         component={GenerateScreen}
         options={{
           title: 'Generate',
+          headerRight: noHeaderMascot,
           tabBarIcon: ({ focused }) => <TabGlyph focused={focused}>{'\uD83C\uDFA8'}</TabGlyph>,
           tabBarAccessibilityLabel: 'Generate a wallpaper',
         }}
