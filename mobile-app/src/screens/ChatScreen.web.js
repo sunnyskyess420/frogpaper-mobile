@@ -12,13 +12,20 @@ import { colors, themedStyles, useTheme } from '../theme';
 
 const CHAT_URL = 'https://sunnyskyess420.github.io/frogpaper-website/chat.html';
 
+// GitHub Pages lets browsers keep chat.html for several minutes, so after the
+// website is updated an open or recently used app can keep showing the old
+// page inside the frame. A fresh value in the address makes the browser fetch
+// the current page. It is fixed once per app load (not per render), so the
+// frame does not reload while you use it.
+const LOAD_ID = Date.now().toString(36);
+
 export default function ChatScreen() {
   // The Pond takes ?theme=<id> and repaints itself in the app's palette.
   // key={themeId} reloads the frame when the theme changes in Settings.
   const { id: themeId } = useTheme();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
-  const chatUrl = `${CHAT_URL}?theme=${encodeURIComponent(themeId)}`;
+  const chatUrl = `${CHAT_URL}?theme=${encodeURIComponent(themeId)}&v=${LOAD_ID}`;
 
   // The Pond's back arrow cannot navigate the app from inside the frame (a
   // link would just load inside it), so chat.html posts this message and the
